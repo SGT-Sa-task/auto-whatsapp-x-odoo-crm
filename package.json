@@ -1,0 +1,20 @@
+{
+  "name": "auto-whatsapp-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Auto-WhatsApp Desktop Thin Client (Tauri v2 + Docker/Caddy Evolution API)",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "dev:tauri": "tauri dev",
+    "build": "tauri build",
+    "build:debug": "tauri build --debug",
+    "check:env": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-dev-env.ps1",
+    "docker:up": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/docker-dev.ps1 -Action up",
+    "docker:down": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/docker-dev.ps1 -Action down",
+    "docker:logs": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/docker-dev.ps1 -Action logs"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.5.0"
+  }
+}

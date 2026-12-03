@@ -1,0 +1,53 @@
+# Environment & secrets (keep .env.example & .env.prod.example tracked)
+.env
+.env.*
+.env.*.local
+!.env.example
+!.env.prod.example
+*.local
+
+# Dependencies
+node_modules/
+.pnpm-store/
+.npm/
+.yarn/
+
+# Build outputs (Tauri Desktop Thin Client, UI, Installers)
+dist/
+out/
+build/
+target/
+src-tauri/target/
+src-tauri/gen/
+release/
+*.tsbuildinfo
+
+# Local logs, backups, and temp files
+logs/
+backups/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+tmp/
+temp/
+*.pid
+
+# OS & editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+.idea/
+.worktrees/
+
+# Keep shared VS Code / Antigravity workspace configuration tracked
+!.vscode/
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/tasks.json
+!.vscode/launch.json
+.vscode/*.local.*

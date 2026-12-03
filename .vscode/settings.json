@@ -1,0 +1,77 @@
+{
+  "files.eol": "\n",
+  "files.encoding": "utf8",
+  "files.insertFinalNewline": true,
+  "files.trimTrailingWhitespace": true,
+  "editor.tabSize": 2,
+  "editor.insertSpaces": true,
+  "editor.formatOnSave": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "[powershell]": {
+    "files.eol": "\r\n",
+    "files.encoding": "utf8bom",
+    "editor.tabSize": 4,
+    "editor.defaultFormatter": "ms-vscode.powershell"
+  },
+  "[markdown]": {
+    "files.trimTrailingWhitespace": false
+  },
+  "[rust]": {
+    "editor.tabSize": 4
+  },
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/dist": true,
+    "**/out": true,
+    "**/target": true,
+    "**/release": true,
+    "**/.dev-data": true,
+    "**/logs": true,
+    "**/package-lock.json": true,
+    "**/pnpm-lock.yaml": true
+  },
+  "files.watcherExclude": {
+    "**/.git/objects/**": true,
+    "**/.git/subtree-cache/**": true,
+    "**/node_modules/**": true,
+    "**/dist/**": true,
+    "**/out/**": true,
+    "**/target/**": true,
+    "**/release/**": true,
+    "**/.dev-data/**": true,
+    "**/logs/**": true
+  },
+  "commentTranslate.targetLanguage": "vi",
+  "commentTranslate.multiLineMerge": true,
+  "commentTranslate.hover.enabled": false,
+  "cSpell.words": [
+    "auto_whatsapp",
+    "Baileys",
+    "corepack",
+    "dotenv",
+    "electron",
+    "evolution",
+    "nvm4w",
+    "pgdata",
+    "postmaster",
+    "psql",
+    "pwsh",
+    "SaigonTrade",
+    "tauri",
+    "whatsapp",
+    "winget"
+  ],
+  "cSpell.ignorePaths": [
+    ".git/**",
+    ".agents/**",
+    "node_modules/**",
+    "dist/**",
+    "out/**",
+    "target/**",
+    "release/**",
+    ".dev-data/**",
+    "logs/**",
+    "package-lock.json",
+    "pnpm-lock.yaml"
+  ]
+}

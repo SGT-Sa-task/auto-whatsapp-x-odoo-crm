@@ -2,12 +2,15 @@
   "name": "auto-whatsapp-desktop",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "description": "Auto-WhatsApp Desktop Thin Client (Tauri v2 + Docker/Caddy Evolution API)",
   "scripts": {
     "tauri": "tauri",
-    "dev": "tauri dev",
-    "dev:tauri": "tauri dev",
-    "build": "tauri build",
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build",
+    "typecheck": "vue-tsc --noEmit",
     "build:debug": "tauri build --debug",
     "check:env": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-dev-env.ps1",
     "docker:up": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/docker-dev.ps1 -Action up",
@@ -15,6 +18,19 @@
     "docker:logs": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/docker-dev.ps1 -Action logs"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.5.0"
+    "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/cli": "^2.5.0",
+    "@types/node": "^26.6.11",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.1",
+    "vue-tsc": "^3.3.14"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "pinia": "^4.1.0",
+    "vue": "^3.5.47",
+    "vue-router": "^5.6.1"
   }
 }

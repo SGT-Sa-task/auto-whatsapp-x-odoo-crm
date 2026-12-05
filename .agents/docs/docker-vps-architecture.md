@@ -59,7 +59,7 @@ flowchart LR
 3. **Desktop Thin Client (`src-tauri/`)**:
    - Không còn nhúng PostgreSQL, Node.js hay quản lý tiến trình con (`env_builder`, `supervisor`, `job_object`, `pidfile`, `ports`, `secrets` đã được gỡ bỏ).
    - Giao tiếp trực tiếp qua HTTP/HTTPS (`ureq` bật feature `tls`) với header `apikey`.
-   - Lưu profile kết nối (`server_url`, `api_key`, `profile_name`, `environment`: `"local-docker"` hoặc `"vps"`) tại `%LOCALAPPDATA%\AutoWhatsApp\config\client.json` (khi dev, nếu chưa có `client.json`, client đọc fallback `SERVER_PORT` và `AUTHENTICATION_API_KEY` từ `.env` của workspace).
+   - Lưu profile kết nối (`server_url`, `api_key`, `profile_name`, `environment`: `"local-docker"` hoặc `"vps"`) tại `%LOCALAPPDATA%\AutoWhatsApp\config\client.json` (khi dev, nếu chưa có `client.json`, client đọc fallback `SERVER_PORT` và `GLOBAL_API_KEY` từ `.env` của workspace).
    - Ghi log client tại `%LOCALAPPDATA%\AutoWhatsApp\logs\shell.log` (hoặc `APP_LOG_DIR` / `logs/` tùy cấu hình).
    - Hỗ trợ Single-Instance lock (`tauri-plugin-single-instance`) và System Tray (`Connected` / `Disconnected`, Show/Hide, Test Connection, Open Logs Folder, Quit).
 
@@ -81,7 +81,7 @@ Script kiểm tra: Git, Docker CLI + Docker Compose v2+, Docker Engine daemon, N
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/docker-dev.ps1 -Action init
 ```
 
-Lệnh này tạo `.env` từ `.env.example` và tự sinh bằng CSPRNG (64 ký tự hex) cho `AUTHENTICATION_API_KEY`, `POSTGRES_PASSWORD`, và `REDIS_PASSWORD`.
+Lệnh này tạo `.env` từ `.env.example` và tự sinh bằng CSPRNG (64 ký tự hex) cho `GLOBAL_API_KEY`, `POSTGRES_PASSWORD`, và `REDIS_PASSWORD`.
 
 ### Bước 3: Khởi Động & Kiểm Thử Stack Docker
 
@@ -126,12 +126,13 @@ sudo bash scripts/vps-bootstrap.sh
 ```
 
 Script `scripts/vps-bootstrap.sh` thực hiện:
+
 - Cài đặt Docker Engine & Docker Compose plugin (`docker-ce`, `docker-ce-cli`, `containerd.io`, `docker-buildx-plugin`, `docker-compose-plugin`).
 - Cấu hình tường lửa **UFW** chỉ mở các cổng cần thiết:
   - `22/tcp` (SSH)
   - `80/tcp` (HTTP – ACME HTTP-01 challenge & redirect sang HTTPS)
   - `443/tcp` và `443/udp` (HTTPS / HTTP/3 qua Caddy)
-- Tạo `.env` từ `.env.prod.example` (chmod `600`) và sinh CSPRNG 64-hex cho `AUTHENTICATION_API_KEY`, `POSTGRES_PASSWORD`, `REDIS_PASSWORD`.
+- Tạo `.env` từ `.env.prod.example` (chmod `600`) và sinh CSPRNG 64-hex cho `GLOBAL_API_KEY`, `POSTGRES_PASSWORD`, `REDIS_PASSWORD`.
 
 ### Bước 2: Cập Nhật Tên Miền Trong `.env`
 
@@ -157,8 +158,9 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env 
 ### Bước 4: Kết Nối Tauri Thin Client Tới VPS
 
 Mở ứng dụng desktop, chọn profile **VPS (Caddy HTTPS)**, nhập:
+
 - **Server URL**: `https://wa-api.example.com`
-- **API Key**: giá trị `AUTHENTICATION_API_KEY` trong `.env` trên VPS
+- **API Key**: giá trị `GLOBAL_API_KEY` trong `.env` trên VPS
 - Nhấn **Save & Test Connection**, sau đó tạo instance và quét mã QR WhatsApp.
 
 ---
@@ -183,6 +185,7 @@ bash scripts/restore.sh backups/pg_evolution_YYYYMMDDTHHMMSSZ.sql.gz backups/ins
 ```
 
 Thứ tự thực hiện an toàn của `restore.sh`:
+
 1. Dừng `evolution-api` để tránh ghi đồng thời trong khi khôi phục.
 2. Đảm bảo `postgres` đang chạy và vượt qua `pg_isready`.
 3. Giải nén và nạp dump SQL vào PostgreSQL qua `psql -v ON_ERROR_STOP=1`.

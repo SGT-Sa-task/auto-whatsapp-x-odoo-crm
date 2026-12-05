@@ -65,7 +65,7 @@ Hoặc dùng VS Code / Antigravity task (`Ctrl+Shift+P` → **Tasks: Run Task**)
 ### 2. Khởi Tạo `.env` & Chạy Docker Dev Stack
 
 ```powershell
-# Tạo .env từ .env.example với CSPRNG secrets (POSTGRES_PASSWORD, REDIS_PASSWORD, AUTHENTICATION_API_KEY)
+# Tạo .env từ .env.example với CSPRNG secrets (POSTGRES_PASSWORD, REDIS_PASSWORD, GLOBAL_API_KEY)
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\docker-dev.ps1 -Action init
 
 # Bật stack (postgres, redis, evolution-api) trên 127.0.0.1:8080
@@ -123,7 +123,7 @@ cargo.exe test --manifest-path src-tauri\Cargo.toml
    docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env up -d
    ```
 
-5. Trên **Tauri Desktop Thin Client**, chọn môi trường **VPS**, nhập `https://wa-api.example.com` và `AUTHENTICATION_API_KEY`, sau đó nhấn **Save & Test Connection**.
+5. Trên **Tauri Desktop Thin Client**, chọn môi trường **VPS**, nhập `https://wa-api.example.com` và `GLOBAL_API_KEY`, sau đó nhấn **Save & Test Connection**.
 
 ## Sao Lưu & Khôi Phục Dữ Liệu (Backup & Restore)
 

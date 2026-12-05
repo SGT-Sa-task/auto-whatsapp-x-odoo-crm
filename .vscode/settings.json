@@ -73,5 +73,9 @@
     "logs/**",
     "package-lock.json",
     "pnpm-lock.yaml"
-  ]
+  ],
+  "commentTranslate.source": "Google",
+  "editor.codeActionsOnSave": {
+    "source.organizeImports": "explicit"
+  }
 }

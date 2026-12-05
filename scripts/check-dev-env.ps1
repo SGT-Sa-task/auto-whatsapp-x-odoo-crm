@@ -4,7 +4,7 @@
 .DESCRIPTION
     Verifies installed toolchains (Git, Docker CLI/Engine, docker compose v2+, Node.js/npm.cmd, Rust/Cargo,
     MSVC C++ Build Tools, WebView2 Runtime, IDE CLI), compares .env against .env.example (verifying
-    CACHE_REDIS_ENABLED=true, POSTGRES_PASSWORD, REDIS_PASSWORD, AUTHENTICATION_API_KEY non-placeholder),
+    CACHE_REDIS_ENABLED=true, POSTGRES_PASSWORD, REDIS_PASSWORD, GLOBAL_API_KEY non-placeholder),
     and checks workspace directories (logs/, backups/).
 .PARAMETER Strict
     Exit with code 1 if any warning is detected in addition to required errors.
@@ -346,7 +346,7 @@ if (-not (Test-Path -LiteralPath $envExamplePath)) {
             Write-Status 'OK' 'CACHE_REDIS_ENABLED' 'true (Redis cache enabled)'
         }
 
-        foreach ($secretKey in @('POSTGRES_PASSWORD', 'REDIS_PASSWORD', 'AUTHENTICATION_API_KEY')) {
+        foreach ($secretKey in @('POSTGRES_PASSWORD', 'REDIS_PASSWORD', 'GLOBAL_API_KEY')) {
             $secretVal = $actualVars[$secretKey]
             if (Test-IsPlaceholderSecret -Value $secretVal) {
                 Write-Status 'WARN' $secretKey 'Missing or still using placeholder value.'

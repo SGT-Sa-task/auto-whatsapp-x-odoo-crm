@@ -52,7 +52,7 @@ if [[ ! -f "${ENV_FILE}" && -f "${ENV_TEMPLATE}" ]]; then
   REDIS_PASS="$(openssl rand -hex 32)"
 
   sed \
-    -e "s|^AUTHENTICATION_API_KEY=.*|AUTHENTICATION_API_KEY=${API_KEY}|" \
+    -e "s|^GLOBAL_API_KEY=.*|GLOBAL_API_KEY=${API_KEY}|" \
     -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=${PG_PASS}|" \
     -e "s|^REDIS_PASSWORD=.*|REDIS_PASSWORD=${REDIS_PASS}|" \
     "${ENV_TEMPLATE}" > "${ENV_FILE}"

@@ -2,7 +2,7 @@
 name = "auto-whatsapp"
 version = "0.1.0"
 description = "Auto-WhatsApp Desktop Thin Client (Tauri v2 + Evolution API HTTP/HTTPS)"
-authors = ["SaigonTrade"]
+authors = ["SaigonTrade Siro Software Team"]
 edition = "2021"
 
 [lib]

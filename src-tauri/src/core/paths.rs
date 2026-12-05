@@ -1,17 +1,9 @@
-use serde::Serialize;
+use crate::error::{AppError, AppResult};
+use crate::models::AppPathsSummary;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 const APP_DIR_NAME: &str = "AutoWhatsApp";
-
-/// Serializable thin-client directory summary exposed to the UI.
-#[derive(Debug, Clone, Serialize)]
-pub struct AppPathsSummary {
-    pub dev_mode: bool,
-    pub config_dir: String,
-    pub logs_dir: String,
-    pub temp_dir: String,
-}
 
 /// Directory layout for the Auto-WhatsApp Thin Client.
 #[derive(Debug, Clone)]
@@ -25,10 +17,14 @@ pub struct AppPaths {
 
 impl AppPaths {
     /// Resolves config, logs, and temp directories for the current runtime.
-    pub fn resolve() -> Result<Self, String> {
+    pub fn resolve() -> AppResult<Self> {
         let local_data = dirs::data_local_dir()
             .or_else(dirs::data_dir)
-            .ok_or_else(|| "Unable to resolve OS local application data directory".to_string())?;
+            .ok_or_else(|| {
+                AppError::Config(
+                    "Unable to resolve OS local application data directory".to_string(),
+                )
+            })?;
         let config_base = dirs::config_dir().unwrap_or_else(|| local_data.clone());
 
         let workspace_root = if cfg!(debug_assertions) {
@@ -79,10 +75,11 @@ impl AppPaths {
     }
 
     /// Creates config, logs, and temp directories if missing.
-    pub fn ensure_dirs(&self) -> Result<(), String> {
+    pub fn ensure_dirs(&self) -> AppResult<()> {
         for dir in [&self.config_dir, &self.logs_dir, &self.temp_dir] {
-            fs::create_dir_all(dir)
-                .map_err(|e| format!("Failed to create directory {}: {e}", dir.display()))?;
+            fs::create_dir_all(dir).map_err(|e| {
+                AppError::Io(format!("Failed to create directory {}: {e}", dir.display()))
+            })?;
         }
         Ok(())
     }

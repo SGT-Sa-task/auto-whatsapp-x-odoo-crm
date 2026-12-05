@@ -1,14 +1,7 @@
 use chrono::Local;
-use serde::Serialize;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::Path;
-
-/// Recent client log snapshot returned to the Desktop UI.
-#[derive(Debug, Clone, Serialize)]
-pub struct RecentLogs {
-    pub shell: String,
-}
 
 /// Appends a timestamped log line to `<logs_dir>/shell.log`.
 pub fn log_shell(logs_dir: &Path, level: &str, message: &str) {

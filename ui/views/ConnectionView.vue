@@ -2,7 +2,7 @@
 import AppAlert from "@/components/common/AppAlert.vue";
 import AppButton from "@/components/common/AppButton.vue";
 import AppCard from "@/components/common/AppCard.vue";
-import { useAppStore, useSettingsStore } from "@/stores";
+import { useSettingsStore, useUiStore, useWorkspaceStore } from "@/stores";
 import {
   ENV_LOCAL_DOCKER,
   ENV_VPS,
@@ -10,7 +10,8 @@ import {
 } from "@/types/models";
 import { ref } from "vue";
 
-const appStore = useAppStore();
+const uiStore = useUiStore();
+const workspaceStore = useWorkspaceStore();
 const settingsStore = useSettingsStore();
 
 const showApiKey = ref(false);
@@ -32,7 +33,7 @@ async function handleSubmit(): Promise<void> {
   <AppCard title="Server Connection & Profile">
     <template #actions>
       <span class="font-mono text-xs uppercase text-neutral-600">{{
-        appStore.latencyLabel
+        workspaceStore.latencyLabel
       }}</span>
     </template>
 
@@ -84,7 +85,7 @@ async function handleSubmit(): Promise<void> {
       <label
         class="flex flex-col gap-1 font-mono text-xs uppercase text-neutral-600"
       >
-        <span>GLOBAL_API_KEY</span>
+        <span>AUTHENTICATION_API_KEY</span>
         <div class="flex gap-2">
           <input
             v-model="settingsStore.config.api_key"
@@ -115,7 +116,7 @@ async function handleSubmit(): Promise<void> {
           Status
         </span>
         <strong class="block mt-1 text-sm font-semibold text-black">{{
-          appStore.connectionMessage
+          workspaceStore.connectionMessage
         }}</strong>
       </div>
       <div class="bg-neutral-50 border border-black rounded-sm p-3">
@@ -123,14 +124,14 @@ async function handleSubmit(): Promise<void> {
           Server Version
         </span>
         <strong class="block mt-1 text-sm font-semibold text-black">{{
-          appStore.serverVersionLabel
+          workspaceStore.serverVersionLabel
         }}</strong>
       </div>
     </div>
 
     <AppAlert
-      :message="appStore.feedback?.text"
-      :variant="appStore.feedback?.isError ? 'error' : 'info'"
+      :message="uiStore.feedback?.text"
+      :variant="uiStore.feedback?.isError ? 'error' : 'info'"
     />
 
     <div
@@ -141,7 +142,7 @@ async function handleSubmit(): Promise<void> {
           >Config Dir:</span
         >
         <code class="break-all font-mono text-black">{{
-          appStore.configDir
+          workspaceStore.configDir
         }}</code>
       </div>
       <div class="flex gap-2 items-baseline">
@@ -149,7 +150,7 @@ async function handleSubmit(): Promise<void> {
           >Logs Dir:</span
         >
         <code class="break-all font-mono text-black">{{
-          appStore.logsDir
+          workspaceStore.logsDir
         }}</code>
       </div>
     </div>

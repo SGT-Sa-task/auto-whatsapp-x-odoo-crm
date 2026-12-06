@@ -1,7 +1,10 @@
-export const ENV_LOCAL_DOCKER = 'local-docker' as const;
-export const ENV_VPS = 'vps' as const;
+export const ENV_LOCAL_DOCKER = "local-docker" as const;
+export const ENV_VPS = "vps" as const;
 
-export type EnvironmentType = typeof ENV_LOCAL_DOCKER | typeof ENV_VPS | (string & {});
+export type EnvironmentType =
+  | typeof ENV_LOCAL_DOCKER
+  | typeof ENV_VPS
+  | (string & {});
 
 /**
  * Persistent connection profile stored in `%LOCALAPPDATA%\AutoWhatsApp\config\client.json`.
@@ -88,21 +91,23 @@ export interface QrCodePayload {
   code?: string;
   pairingCode?: string;
   count?: number;
-  [key: string]: unknown;
 }
 
-export interface ConnectInstanceResponse {
-  base64?: string;
-  pairingCode?: string;
-  code?: string;
+export interface ConnectInstanceResponse extends QrCodePayload {
+  /**
+   * response dạng 1 khi chưa quét mã liên kết @see QrCodePayload
+   *
+   * response dạng 2 khi đã quét mã liên kết @see EvolutionInstanceItem.instance
+   */
+  instance?: EvolutionInstanceItem["instance"];
+
+  /** @deprecated TODO: có thể bị xóa*/
   qrcode?: QrCodePayload;
-  [key: string]: unknown;
 }
 
 export interface CreateInstanceResponse {
-  instance?: EvolutionInstanceItem['instance'];
+  instance?: EvolutionInstanceItem["instance"];
   qrcode?: QrCodePayload;
-  [key: string]: unknown;
 }
 
 export interface InstanceStateResponse {

@@ -1,18 +1,18 @@
 <script setup lang="ts">
-import StatusBar from '@/components/window/StatusBar.vue';
-import TopBar from '@/components/window/TopBar.vue';
+import StatusBar from "@/components/window/StatusBar.vue";
+import TopBar from "@/components/window/TopBar.vue";
 
 const navLinks = [
-  { to: '/', label: 'Overview' },
-  { to: '/settings', label: 'Connection' },
-  { to: '/instances', label: 'Instances & QR' },
-  { to: '/messaging', label: 'Send Message' },
-  { to: '/logs', label: 'Logs' },
+  { to: "/", label: "Overview" },
+  { to: "/settings", label: "Connection" },
+  { to: "/instances", label: "Instances & QR" },
+  { to: "/messaging", label: "Send Message" },
+  { to: "/logs", label: "Logs" },
 ] as const;
 </script>
 
 <template>
-  <div class="max-w-[1180px] mx-auto p-4 md:p-6 min-h-screen flex flex-col">
+  <div class="max-w-295 mx-auto p-4 md:p-6 min-h-screen flex flex-col">
     <TopBar />
 
     <nav class="flex flex-wrap gap-2 mb-4" aria-label="Primary navigation">

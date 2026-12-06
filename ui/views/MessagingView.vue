@@ -2,9 +2,9 @@
 import { ref } from 'vue';
 import AppButton from '@/components/common/AppButton.vue';
 import AppCard from '@/components/common/AppCard.vue';
-import { useInstancesStore } from '@/stores';
+import { useWorkspaceStore } from '@/stores';
 
-const instancesStore = useInstancesStore();
+const workspaceStore = useWorkspaceStore();
 
 const recipientNumber = ref('');
 const messageText = ref('');
@@ -13,8 +13,8 @@ const inputClass =
   'bg-white border border-black rounded-sm px-3 py-2 text-black text-sm font-sans placeholder:text-neutral-500 focus:outline-none focus:ring-1 focus:ring-black';
 
 async function handleSendMessage(): Promise<void> {
-  await instancesStore.sendTestMessage(
-    instancesStore.selectedInstanceName,
+  await workspaceStore.sendTestMessage(
+    workspaceStore.selectedInstanceName,
     recipientNumber.value,
     messageText.value,
   );
@@ -28,7 +28,7 @@ async function handleSendMessage(): Promise<void> {
         <label class="flex flex-col gap-1 font-mono text-xs uppercase text-neutral-600">
           <span>Instance Name</span>
           <input
-            v-model="instancesStore.selectedInstanceName"
+            v-model="workspaceStore.selectedInstanceName"
             type="text"
             placeholder="main-office"
             :class="inputClass"
@@ -62,7 +62,7 @@ async function handleSendMessage(): Promise<void> {
         <AppButton
           type="submit"
           variant="primary"
-          :loading="instancesStore.isSendingMessage"
+          :loading="workspaceStore.isSendingMessage"
         >
           Send Test Message
         </AppButton>
@@ -70,8 +70,8 @@ async function handleSendMessage(): Promise<void> {
     </form>
 
     <pre
-      v-if="instancesStore.messageResult"
+      v-if="workspaceStore.messageResult"
       class="m-0 bg-neutral-100 border border-black rounded-sm p-3 overflow-auto font-mono text-xs text-black leading-relaxed whitespace-pre-wrap break-words max-h-[130px]"
-    >{{ instancesStore.messageResult }}</pre>
+    >{{ workspaceStore.messageResult }}</pre>
   </AppCard>
 </template>

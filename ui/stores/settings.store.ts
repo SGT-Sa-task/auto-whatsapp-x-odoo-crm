@@ -1,11 +1,33 @@
 import { ref } from 'vue';
 import { defineStore } from 'pinia';
+import { useStoreSync } from '@/composables/useStoreSync';
 import { getConnectionConfig, saveConnectionConfig } from '@/services/commands';
 import { ENV_LOCAL_DOCKER, type ConnectionConfig, type EnvironmentType } from '@/types/models';
 import { formatIpcError } from '@/utils/format.utils';
-import { useAppStore } from './app.store';
+import { useUiStore } from './ui.store';
+import { useWorkspaceStore } from './workspace.store';
 
+export type ThemeMode = 'light' | 'dark' | 'system';
+export type AppLanguage = 'vi' | 'en';
+export type SyncStatus = 'disconnected' | 'reachable' | 'connected';
+
+/**
+ * Tier 2 Store (Persistent Settings via `@tauri-apps/plugin-store` `settings.json`)
+ * + Tier 3 ConnectionConfig bridge (`client.json` managed by Rust).
+ */
 export const useSettingsStore = defineStore('settings', () => {
+  // Vue-owned persistent preferences (settings.json)
+  const theme = ref<ThemeMode>('light');
+  const language = ref<AppLanguage>('vi');
+  const sidebarCollapsed = ref(false);
+
+  // Rust-owned status keys (read-only on Vue side, updated via onKeyChange)
+  const syncStatus = ref<SyncStatus>('disconnected');
+  const lastConnectionCheck = ref<string | null>(null);
+
+  const isInitialized = ref(false);
+
+  // Tier 3 ConnectionConfig (persisted in client.json by Rust)
   const config = ref<ConnectionConfig>({
     environment: ENV_LOCAL_DOCKER,
     profile_name: 'Local Docker',
@@ -15,6 +37,26 @@ export const useSettingsStore = defineStore('settings', () => {
 
   const isLoadingConfig = ref(false);
   const isSavingConfig = ref(false);
+
+  const storeSync = useStoreSync({
+    storePath: 'settings.json',
+    autoSaveMs: 300,
+    vueState: {
+      theme,
+      language,
+      sidebarCollapsed,
+    },
+    rustState: {
+      syncStatus,
+      lastConnectionCheck,
+    },
+  });
+
+  async function init(): Promise<void> {
+    if (isInitialized.value) return;
+    await Promise.all([storeSync.init(), loadConfig()]);
+    isInitialized.value = true;
+  }
 
   function applyEnvironmentPreset(environment: EnvironmentType): void {
     config.value.environment = environment;
@@ -32,7 +74,7 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   async function loadConfig(): Promise<ConnectionConfig | null> {
-    const appStore = useAppStore();
+    const uiStore = useUiStore();
     isLoadingConfig.value = true;
     try {
       const loaded = await getConnectionConfig();
@@ -44,7 +86,7 @@ export const useSettingsStore = defineStore('settings', () => {
       };
       return config.value;
     } catch (err) {
-      appStore.setFeedback(`Failed to load connection config: ${formatIpcError(err)}`, true);
+      uiStore.setFeedback(`Failed to load connection config: ${formatIpcError(err)}`, true);
       return null;
     } finally {
       isLoadingConfig.value = false;
@@ -52,7 +94,8 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   async function saveAndTestConfig(): Promise<boolean> {
-    const appStore = useAppStore();
+    const uiStore = useUiStore();
+    const workspaceStore = useWorkspaceStore();
     isSavingConfig.value = true;
     try {
       const saved = await saveConnectionConfig({
@@ -65,10 +108,10 @@ export const useSettingsStore = defineStore('settings', () => {
       config.value.profile_name = saved.profile_name;
       config.value.environment = saved.environment;
       config.value.api_key = saved.api_key;
-      await appStore.runTestConnection();
+      await workspaceStore.runTestConnection();
       return true;
     } catch (err) {
-      appStore.setFeedback(formatIpcError(err), true);
+      uiStore.setFeedback(formatIpcError(err), true);
       return false;
     } finally {
       isSavingConfig.value = false;
@@ -76,9 +119,16 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   return {
+    theme,
+    language,
+    sidebarCollapsed,
+    syncStatus,
+    lastConnectionCheck,
+    isInitialized,
     config,
     isLoadingConfig,
     isSavingConfig,
+    init,
     applyEnvironmentPreset,
     loadConfig,
     saveAndTestConfig,

@@ -3,16 +3,14 @@ import { onMounted, onUnmounted } from 'vue';
 import { usePolling } from '@/composables/usePolling';
 import { useTauriEvent } from '@/composables/useTauriEvent';
 import MainLayout from '@/layouts/MainLayout.vue';
-import { useAppStore, useInstancesStore, useSettingsStore } from '@/stores';
+import { useWorkspaceStore } from '@/stores';
 
-const appStore = useAppStore();
-const settingsStore = useSettingsStore();
-const instancesStore = useInstancesStore();
+const workspaceStore = useWorkspaceStore();
 
 useTauriEvent('client-status', (payload) => {
-  appStore.applyStatus(payload);
+  workspaceStore.applyStatus(payload);
   if (payload.connected && payload.authenticated) {
-    void instancesStore.refreshInstances();
+    void workspaceStore.refreshInstances();
   }
 });
 
@@ -20,7 +18,7 @@ useTauriEvent('test-event', (payload) => {
   console.log(payload);
 });
 
-usePolling(() => appStore.refreshLogs(), 8000, true);
+usePolling(() => workspaceStore.refreshLogs(), 8000, true);
 
 function handleContextMenu(event: MouseEvent): void {
   const target = event.target as HTMLElement | null;
@@ -38,10 +36,9 @@ function handleContextMenu(event: MouseEvent): void {
 
 onMounted(async () => {
   document.addEventListener('contextmenu', handleContextMenu);
-  await settingsStore.loadConfig();
-  const status = await appStore.refreshStatus();
+  const status = await workspaceStore.refreshStatus();
   if (status?.connected && status.authenticated) {
-    await instancesStore.refreshInstances();
+    await workspaceStore.refreshInstances();
   }
 });
 

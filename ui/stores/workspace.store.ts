@@ -3,27 +3,39 @@ import { defineStore } from 'pinia';
 import {
   getClientStatus,
   getRecentLogs,
+  listInstances,
   openLogsFolder as openLogsFolderCmd,
   quitApp as quitAppCmd,
+  sendTestMessage as sendTestMessageCmd,
   testConnection as testConnectionCmd,
 } from '@/services/commands';
-import type { ClientStatus, HealthCheckResult } from '@/types/models';
+import type { ClientStatus, EvolutionInstanceItem, HealthCheckResult } from '@/types/models';
 import { formatIpcError, formatLatency, formatServerVersion } from '@/utils/format.utils';
+import { getInstanceName, normalizeInstances } from '@/utils/instance.utils';
+import { useUiStore } from './ui.store';
 
-export interface FeedbackState {
-  text: string;
-  isError: boolean;
-}
-
-export const useAppStore = defineStore('app', () => {
+/**
+ * Business Workspace Store: Manages domain data & Rust IPC commands via `ui/services/commands/`.
+ */
+export const useWorkspaceStore = defineStore('workspace', () => {
+  // Connection & system status
   const status = ref<ClientStatus | null>(null);
   const isLoadingStatus = ref(false);
   const isTestingConnection = ref(false);
-  const feedback = ref<FeedbackState | null>(null);
 
+  // Shell logs
   const logs = ref('');
   const isLoadingLogs = ref(false);
   const logsError = ref<string | null>(null);
+
+  // Evolution API instances & messaging
+  const instances = ref<EvolutionInstanceItem[]>([]);
+  const isLoadingInstances = ref(false);
+  const instancesError = ref<string | null>(null);
+  const selectedInstanceName = ref('');
+
+  const messageResult = ref<string | null>(null);
+  const isSendingMessage = ref(false);
 
   const isConnected = computed(() => Boolean(status.value?.connected));
   const isAuthenticated = computed(() =>
@@ -54,30 +66,19 @@ export const useAppStore = defineStore('app', () => {
   const configDir = computed(() => status.value?.paths?.config_dir || '--');
   const logsDir = computed(() => status.value?.paths?.logs_dir || '--');
 
-  function setFeedback(text: string | null, isError = false): void {
-    if (!text) {
-      feedback.value = null;
-      return;
-    }
-    feedback.value = { text, isError };
-  }
-
-  function clearFeedback(): void {
-    feedback.value = null;
-  }
-
   function applyStatus(nextStatus: ClientStatus): void {
     status.value = nextStatus;
   }
 
   async function refreshStatus(): Promise<ClientStatus | null> {
+    const uiStore = useUiStore();
     isLoadingStatus.value = true;
     try {
       const next = await getClientStatus();
       applyStatus(next);
       return next;
     } catch (err) {
-      setFeedback(formatIpcError(err), true);
+      uiStore.setFeedback(formatIpcError(err), true);
       return null;
     } finally {
       isLoadingStatus.value = false;
@@ -85,16 +86,17 @@ export const useAppStore = defineStore('app', () => {
   }
 
   async function runTestConnection(): Promise<HealthCheckResult | null> {
+    const uiStore = useUiStore();
     isTestingConnection.value = true;
-    setFeedback('Testing connection to Evolution API...');
+    uiStore.setFeedback('Testing connection to Evolution API...');
     try {
       const res = await testConnectionCmd();
       await refreshStatus();
-      setFeedback(res.message, !res.authenticated);
+      uiStore.setFeedback(res.message, !res.authenticated);
       await refreshLogs();
       return res;
     } catch (err) {
-      setFeedback(formatIpcError(err), true);
+      uiStore.setFeedback(formatIpcError(err), true);
       return null;
     } finally {
       isTestingConnection.value = false;
@@ -115,18 +117,65 @@ export const useAppStore = defineStore('app', () => {
   }
 
   async function openLogsFolder(): Promise<void> {
+    const uiStore = useUiStore();
     try {
       await openLogsFolderCmd();
     } catch (err) {
-      setFeedback(`Failed to open logs folder: ${formatIpcError(err)}`, true);
+      uiStore.setFeedback(`Failed to open logs folder: ${formatIpcError(err)}`, true);
     }
   }
 
   async function quitApp(): Promise<void> {
+    const uiStore = useUiStore();
     try {
       await quitAppCmd();
     } catch (err) {
-      setFeedback(`Failed to quit app: ${formatIpcError(err)}`, true);
+      uiStore.setFeedback(`Failed to quit app: ${formatIpcError(err)}`, true);
+    }
+  }
+
+  function selectInstance(instanceName: string): void {
+    selectedInstanceName.value = instanceName;
+  }
+
+  async function refreshInstances(): Promise<void> {
+    if (!isAuthenticated.value) {
+      instances.value = [];
+      instancesError.value = null;
+      return;
+    }
+
+    isLoadingInstances.value = true;
+    instancesError.value = null;
+    try {
+      const raw = await listInstances();
+      const list = normalizeInstances(raw);
+      instances.value = list;
+      if (list.length > 0 && !selectedInstanceName.value.trim()) {
+        selectedInstanceName.value = getInstanceName(list[0]);
+      }
+    } catch (err) {
+      instancesError.value = `Unable to fetch instances: ${formatIpcError(err)}`;
+    } finally {
+      isLoadingInstances.value = false;
+    }
+  }
+
+  async function sendTestMessage(
+    instanceName: string,
+    number: string,
+    text: string,
+  ): Promise<void> {
+    isSendingMessage.value = true;
+    messageResult.value = 'Sending message...';
+    try {
+      const res = await sendTestMessageCmd(instanceName.trim(), number.trim(), text.trim());
+      messageResult.value = JSON.stringify(res, null, 2);
+      await refreshLogs();
+    } catch (err) {
+      messageResult.value = `Error: ${formatIpcError(err)}`;
+    } finally {
+      isSendingMessage.value = false;
     }
   }
 
@@ -134,10 +183,15 @@ export const useAppStore = defineStore('app', () => {
     status,
     isLoadingStatus,
     isTestingConnection,
-    feedback,
     logs,
     isLoadingLogs,
     logsError,
+    instances,
+    isLoadingInstances,
+    instancesError,
+    selectedInstanceName,
+    messageResult,
+    isSendingMessage,
     isConnected,
     isAuthenticated,
     statusPillVariant,
@@ -147,13 +201,14 @@ export const useAppStore = defineStore('app', () => {
     latencyLabel,
     configDir,
     logsDir,
-    setFeedback,
-    clearFeedback,
     applyStatus,
     refreshStatus,
     runTestConnection,
     refreshLogs,
     openLogsFolder,
     quitApp,
+    selectInstance,
+    refreshInstances,
+    sendTestMessage,
   };
 });

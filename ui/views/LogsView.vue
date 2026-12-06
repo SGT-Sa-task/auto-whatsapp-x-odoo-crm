@@ -3,20 +3,20 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import AppButton from '@/components/common/AppButton.vue';
 import AppCard from '@/components/common/AppCard.vue';
-import { useAppStore } from '@/stores';
+import { useWorkspaceStore } from '@/stores';
 
-const appStore = useAppStore();
+const workspaceStore = useWorkspaceStore();
 const route = useRoute();
 
 const logViewerRef = ref<HTMLPreElement | null>(null);
 
 const isStandalone = computed(() => route.path === '/logs');
 const displayLogs = computed(
-  () => appStore.logsError || appStore.logs || 'Loading logs...',
+  () => workspaceStore.logsError || workspaceStore.logs || 'Loading logs...',
 );
 
 watch(
-  () => appStore.logs,
+  () => workspaceStore.logs,
   async () => {
     await nextTick();
     if (logViewerRef.value) {
@@ -31,8 +31,8 @@ watch(
     <template #actions>
       <AppButton
         variant="ghost"
-        :loading="appStore.isLoadingLogs"
-        @click="appStore.refreshLogs()"
+        :loading="workspaceStore.isLoadingLogs"
+        @click="workspaceStore.refreshLogs()"
       >
         Refresh
       </AppButton>

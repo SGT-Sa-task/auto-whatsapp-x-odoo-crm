@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import AppButton from '@/components/common/AppButton.vue';
 import StatusPill from '@/components/common/StatusPill.vue';
-import { useAppStore } from '@/stores';
+import { useWorkspaceStore } from '@/stores';
 
-const appStore = useAppStore();
+const workspaceStore = useWorkspaceStore();
 </script>
 
 <template>
@@ -31,20 +31,20 @@ const appStore = useAppStore();
 
     <div class="flex flex-wrap items-center gap-2">
       <StatusPill
-        :variant="appStore.statusPillVariant"
-        :label="appStore.statusPillLabel"
+        :variant="workspaceStore.statusPillVariant"
+        :label="workspaceStore.statusPillLabel"
       />
       <AppButton
         variant="secondary"
-        :loading="appStore.isTestingConnection"
-        @click="appStore.runTestConnection()"
+        :loading="workspaceStore.isTestingConnection"
+        @click="workspaceStore.runTestConnection()"
       >
         Test Connection
       </AppButton>
-      <AppButton variant="secondary" @click="appStore.openLogsFolder()">
+      <AppButton variant="secondary" @click="workspaceStore.openLogsFolder()">
         Open Logs
       </AppButton>
-      <AppButton variant="danger" @click="appStore.quitApp()">
+      <AppButton variant="danger" @click="workspaceStore.quitApp()">
         Quit
       </AppButton>
     </div>

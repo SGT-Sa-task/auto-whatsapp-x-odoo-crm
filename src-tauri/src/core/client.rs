@@ -15,7 +15,7 @@ pub fn build_endpoint_url(server_url: &str, path: &str) -> AppResult<String> {
     Ok(format!("{base}{normalized_path}"))
 }
 
-/// Builds the JSON payload for `POST /send/text`.
+/// Builds the JSON payload for `POST /message/sendText/{instance}`.
 pub fn build_send_text_payload(number: &str, text: &str) -> AppResult<Value> {
     let clean_number = number.trim();
     let clean_text = text.trim();
@@ -42,9 +42,9 @@ fn new_agent() -> ureq::Agent {
         .build()
 }
 
-/// Checks reachability of `GET {server_url}/server/ok`.
+/// Checks reachability of `GET {server_url}/`.
 pub fn check_health(server_url: &str) -> AppResult<HealthCheckResult> {
-    let url = build_endpoint_url(server_url, "/server/ok")?;
+    let url = build_endpoint_url(server_url, "/")?;
     let agent = new_agent();
     let started = Instant::now();
 
@@ -62,7 +62,7 @@ pub fn check_health(server_url: &str) -> AppResult<HealthCheckResult> {
                 .as_ref()
                 .and_then(|v| v.get("message"))
                 .and_then(|v| v.as_str())
-                .unwrap_or("Evolution Go reachable")
+                .unwrap_or("Evolution API reachable")
                 .to_string();
 
             Ok(HealthCheckResult {
@@ -100,11 +100,11 @@ pub fn test_connection(config: &ConnectionConfig) -> AppResult<HealthCheckResult
         return Ok(health);
     }
 
-    match request_evolution_api(config, "GET", "/instance/all", None) {
+    match request_evolution_api(config, "GET", "/instance/fetchInstances", None) {
         Ok(_) => {
             health.authenticated = true;
             if let Some(ref ver) = health.version {
-                health.message = format!("Connected to Evolution Go v{ver}");
+                health.message = format!("Connected to Evolution API v{ver}");
             } else {
                 health.message = "Connected & authenticated".to_string();
             }
@@ -118,19 +118,18 @@ pub fn test_connection(config: &ConnectionConfig) -> AppResult<HealthCheckResult
     }
 }
 
-/// Sends an authenticated HTTP/HTTPS request to Evolution Go with an explicit `apikey`.
-pub fn request_evolution_api_with_key(
-    server_url: &str,
-    api_key: &str,
+/// Sends an authenticated HTTP/HTTPS request to Evolution API using `ureq` with TLS.
+pub fn request_evolution_api(
+    config: &ConnectionConfig,
     method: &str,
     path: &str,
     body: Option<Value>,
 ) -> AppResult<Value> {
-    if api_key.trim().is_empty() {
+    if config.api_key.trim().is_empty() {
         return Err(AppError::Auth("API key is not configured".to_string()));
     }
 
-    let url = build_endpoint_url(server_url, path)?;
+    let url = build_endpoint_url(&config.server_url, path)?;
     let agent = new_agent();
 
     let req = match method {
@@ -144,7 +143,7 @@ pub fn request_evolution_api_with_key(
             )))
         }
     }
-    .set("apikey", api_key.trim())
+    .set("apikey", config.api_key.trim())
     .set("Content-Type", "application/json");
 
     let resp = match body {
@@ -163,7 +162,7 @@ pub fn request_evolution_api_with_key(
             let text = r.into_string().unwrap_or_default();
             if code == 401 || code == 403 {
                 Err(AppError::Auth(format!(
-                    "Authentication failed (HTTP {code}): check GLOBAL_API_KEY"
+                    "Authentication failed (HTTP {code}): check AUTHENTICATION_API_KEY"
                 )))
             } else {
                 Err(AppError::Api {
@@ -178,85 +177,24 @@ pub fn request_evolution_api_with_key(
     }
 }
 
-/// Sends an authenticated HTTP/HTTPS request to Evolution Go using `config.api_key` (`GLOBAL_API_KEY`).
-pub fn request_evolution_api(
-    config: &ConnectionConfig,
-    method: &str,
-    path: &str,
-    body: Option<Value>,
-) -> AppResult<Value> {
-    request_evolution_api_with_key(&config.server_url, &config.api_key, method, path, body)
-}
-
-/// Extracts the instances array from Evolution Go's `/instance/all` response (`[...]` or `{ "data": [...] }`).
-pub fn extract_instances_array(raw: &Value) -> Vec<Value> {
-    if let Some(arr) = raw.as_array() {
-        return arr.clone();
-    }
-    if let Some(arr) = raw.get("data").and_then(|v| v.as_array()) {
-        return arr.clone();
-    }
-    if let Some(arr) = raw.get("instances").and_then(|v| v.as_array()) {
-        return arr.clone();
-    }
-    Vec::new()
-}
-
-/// Resolves an instance's `(id, token)` from `GET /instance/all` by its `name` or `id`.
-pub fn resolve_instance(config: &ConnectionConfig, instance_name: &str) -> AppResult<(String, String)> {
-    let target = instance_name.trim();
-    if target.is_empty() {
-        return Err(AppError::Validation(
-            "Instance name cannot be empty".to_string(),
-        ));
-    }
-
-    let raw = request_evolution_api(config, "GET", "/instance/all", None)?;
-    let items = extract_instances_array(&raw);
-
-    for item in items {
-        let name = item
-            .get("name")
-            .and_then(|v| v.as_str())
-            .or_else(|| item.get("instanceName").and_then(|v| v.as_str()))
-            .unwrap_or("");
-        let id = item
-            .get("id")
-            .and_then(|v| v.as_str())
-            .unwrap_or("");
-
-        if name == target || id == target {
-            let resolved_id = if id.is_empty() { target.to_string() } else { id.to_string() };
-            let token = item
-                .get("token")
-                .and_then(|v| v.as_str())
-                .filter(|t| !t.trim().is_empty())
-                .unwrap_or(config.api_key.trim())
-                .to_string();
-            return Ok((resolved_id, token));
-        }
-    }
-
-    Err(AppError::Api {
-        status: 404,
-        message: format!("Instance '{target}' not found"),
-    })
-}
-
-/// Sends a WhatsApp text message via `POST /send/text` using the instance's `token`.
+/// Sends a WhatsApp text message via `POST /message/sendText/{instance}`.
 pub fn send_text_message(
     config: &ConnectionConfig,
     instance_name: &str,
     number: &str,
     text: &str,
 ) -> AppResult<Value> {
-    let (_id, token) = resolve_instance(config, instance_name)?;
+    let instance = instance_name.trim();
+    if instance.is_empty() {
+        return Err(AppError::Validation(
+            "Instance name cannot be empty".to_string(),
+        ));
+    }
     let payload = build_send_text_payload(number, text)?;
-    request_evolution_api_with_key(
-        &config.server_url,
-        &token,
+    request_evolution_api(
+        config,
         "POST",
-        "/send/text",
+        &format!("/message/sendText/{instance}"),
         Some(payload),
     )
 }
@@ -268,12 +206,12 @@ mod tests {
     #[test]
     fn builds_clean_endpoint_urls() {
         assert_eq!(
-            build_endpoint_url("https://wa.example.com/", "instance/all").unwrap(),
-            "https://wa.example.com/instance/all"
+            build_endpoint_url("https://wa.example.com/", "instance/fetchInstances").unwrap(),
+            "https://wa.example.com/instance/fetchInstances"
         );
         assert_eq!(
-            build_endpoint_url("http://127.0.0.1:8080", "/send/text").unwrap(),
-            "http://127.0.0.1:8080/send/text"
+            build_endpoint_url("http://127.0.0.1:8080", "/message/sendText/main").unwrap(),
+            "http://127.0.0.1:8080/message/sendText/main"
         );
         assert!(build_endpoint_url("invalid-url", "/").is_err());
     }
@@ -288,15 +226,6 @@ mod tests {
     }
 
     #[test]
-    fn extracts_instances_from_various_shapes() {
-        let arr = json!([{"id": "1", "name": "main"}]);
-        assert_eq!(extract_instances_array(&arr).len(), 1);
-
-        let wrapped = json!({"data": [{"id": "1", "name": "main"}]});
-        assert_eq!(extract_instances_array(&wrapped).len(), 1);
-    }
-
-    #[test]
     fn rejects_requests_without_api_key() {
         let cfg = ConnectionConfig {
             server_url: "http://127.0.0.1:8080".into(),
@@ -304,7 +233,7 @@ mod tests {
             profile_name: "Test".into(),
             environment: "local-docker".into(),
         };
-        let err = request_evolution_api(&cfg, "GET", "/instance/all", None).unwrap_err();
+        let err = request_evolution_api(&cfg, "GET", "/instance/fetchInstances", None).unwrap_err();
         assert!(err.to_string().contains("API key"));
     }
 }

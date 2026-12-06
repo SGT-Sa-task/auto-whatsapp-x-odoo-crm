@@ -47,7 +47,7 @@ pub fn config_file_path(config_dir: &Path) -> PathBuf {
 }
 
 /// Loads `client.json` from `config_dir`, or initializes defaults (reading workspace `.env`
-/// `SERVER_PORT` and `GLOBAL_API_KEY` read-only in dev mode when available).
+/// `SERVER_PORT` and `AUTHENTICATION_API_KEY` read-only in dev mode when available).
 pub fn load_connection_config(
     config_dir: &Path,
     workspace_env_path: Option<&Path>,
@@ -74,7 +74,7 @@ pub fn load_connection_config(
             .and_then(|v| v.trim().parse::<u16>().ok())
             .unwrap_or(8080);
         cfg.server_url = format!("http://127.0.0.1:{port}");
-        if let Some(key) = env_map.get("GLOBAL_API_KEY") {
+        if let Some(key) = env_map.get("AUTHENTICATION_API_KEY") {
             let trimmed = key.trim();
             if !trimmed.is_empty() && !trimmed.starts_with("CHANGE_ME") {
                 cfg.api_key = trimmed.to_string();
@@ -212,7 +212,7 @@ mod tests {
         let env_path = tmp.path().join(".env");
         fs::write(
             &env_path,
-            "SERVER_PORT=18080\nGLOBAL_API_KEY=0123456789abcdef0123456789abcdef\n",
+            "SERVER_PORT=18080\nAUTHENTICATION_API_KEY=0123456789abcdef0123456789abcdef\n",
         )
         .unwrap();
 

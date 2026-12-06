@@ -1,6 +1,8 @@
 use std::sync::{atomic::AtomicBool, Arc, Mutex};
 
+use chrono::Utc;
 use tauri::{menu::MenuItem, AppHandle, Emitter, Manager};
+use tauri_plugin_store::StoreExt;
 
 use crate::{
     core::{client::test_connection as probe_connection, logger::log_shell, paths::AppPaths},
@@ -54,7 +56,7 @@ pub fn format_tray_status(status: &ClientStatus) -> String {
     }
 }
 
-/// Updates stored status, tray menu label, and emits `client-status` to the frontend.
+/// Updates stored status, tray menu label, Rust-owned store keys, and emits `client-status` to the frontend.
 pub fn publish_status(app: &AppHandle, state: &AppState, status: &ClientStatus) {
     if let Ok(mut guard) = state.status.lock() {
         *guard = status.clone();
@@ -63,6 +65,17 @@ pub fn publish_status(app: &AppHandle, state: &AppState, status: &ClientStatus) 
         if let Some(ref item) = *guard {
             let _ = item.set_text(format_tray_status(status));
         }
+    }
+    if let Ok(store) = app.store("settings.json") {
+        let sync_status = if status.connected && status.authenticated {
+            "connected"
+        } else if status.connected {
+            "reachable"
+        } else {
+            "disconnected"
+        };
+        store.set("syncStatus", serde_json::json!(sync_status));
+        store.set("lastConnectionCheck", serde_json::json!(Utc::now().to_rfc3339()));
     }
     let _ = app.emit("client-status", status);
 }

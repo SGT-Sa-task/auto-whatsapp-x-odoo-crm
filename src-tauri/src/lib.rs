@@ -49,6 +49,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             show_or_focus_main(app);
         }))
+        .plugin(tauri_plugin_store::Builder::new().build())
         .setup(|app| {
             let paths = AppPaths::resolve()
                 .map_err(|e| Error::new(ErrorKind::Other, e))?;

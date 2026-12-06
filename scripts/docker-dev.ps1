@@ -219,8 +219,8 @@ function Initialize-DotEnv {
         $lines = Get-Content -Path $EnvPath -Encoding UTF8
         $updatedLines = New-Object System.Collections.Generic.List[string]
         foreach ($line in $lines) {
-            if ($line -match "^GLOBAL_API_KEY=CHANGE_ME" -or $line -match "^GLOBAL_API_KEY=\s*$") {
-                $updatedLines.Add("GLOBAL_API_KEY=$(New-CsprngHex 32)")
+            if ($line -match "^AUTHENTICATION_API_KEY=CHANGE_ME" -or $line -match "^AUTHENTICATION_API_KEY=\s*$") {
+                $updatedLines.Add("AUTHENTICATION_API_KEY=$(New-CsprngHex 32)")
                 $needsUpdate = $true
             }
             elseif ($line -match "^POSTGRES_PASSWORD=CHANGE_ME" -or $line -match "^POSTGRES_PASSWORD=\s*$") {
@@ -257,8 +257,8 @@ function Initialize-DotEnv {
     $templateLines = Get-Content -Path $EnvExamplePath -Encoding UTF8
     $outLines = New-Object System.Collections.Generic.List[string]
     foreach ($line in $templateLines) {
-        if ($line -match "^GLOBAL_API_KEY=") {
-            $outLines.Add("GLOBAL_API_KEY=$apiKey")
+        if ($line -match "^AUTHENTICATION_API_KEY=") {
+            $outLines.Add("AUTHENTICATION_API_KEY=$apiKey")
         }
         elseif ($line -match "^POSTGRES_PASSWORD=") {
             $outLines.Add("POSTGRES_PASSWORD=$pgPassword")
@@ -273,7 +273,7 @@ function Initialize-DotEnv {
 
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllText($EnvPath, ($outLines -join "`n") + "`n", $utf8NoBom)
-    Write-Pass "Generated .env from .env.example with CSPRNG 64-hex secrets (GLOBAL_API_KEY, POSTGRES_PASSWORD, REDIS_PASSWORD)."
+    Write-Pass "Generated .env from .env.example with CSPRNG 64-hex secrets (AUTHENTICATION_API_KEY, POSTGRES_PASSWORD, REDIS_PASSWORD)."
 }
 
 function Assert-ValidDockerEnv {
@@ -284,7 +284,7 @@ function Assert-ValidDockerEnv {
     $requiredKeys = @(
         "EVOLUTION_API_VERSION",
         "SERVER_PORT",
-        "GLOBAL_API_KEY",
+        "AUTHENTICATION_API_KEY",
         "POSTGRES_USER",
         "POSTGRES_PASSWORD",
         "POSTGRES_DB",
@@ -370,7 +370,7 @@ function Invoke-StackTest {
     Assert-DockerReady
     $envMap = Assert-ValidDockerEnv
     $port = [int]$envMap["SERVER_PORT"]
-    $apiKey = $envMap["GLOBAL_API_KEY"]
+    $apiKey = $envMap["AUTHENTICATION_API_KEY"]
     $pgUser = $envMap["POSTGRES_USER"]
     $pgDb = $envMap["POSTGRES_DB"]
     $redisPassword = $envMap["REDIS_PASSWORD"]

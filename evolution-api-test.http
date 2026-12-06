@@ -1,0 +1,31 @@
+@base_evolution_api=http://localhost:8080
+@api_key=18126377d2db422151b27ad69491e43ce118df4fc1091e5464c51aca6763feae
+
+### Create Instance
+POST {{base_evolution_api}}/instance/create
+Content-Type: application/json
+apiKey: {{api_key}}
+
+{
+    "instanceName": "sang-oi-3",
+    "integration": "WHATSAPP-BAILEYS",
+    "qrcode": true
+}
+
+### Fetch instances
+GET {{base_evolution_api}}/instance/fetchInstances
+Content-Type: application/json
+apiKey: {{api_key}}
+
+###
+GET {{base_evolution_api}}/instance/connect/sang-oi-3
+Content-Type: application/json
+apiKey: {{api_key}}
+
+
+
+
+### Delete instance
+DELETE {{base_evolution_api}}/instance/delete/sang-oi-3
+Content-Type: application/json
+apiKey: {{api_key}}

@@ -44,7 +44,7 @@ Thiết lập bộ quy tắc biến môi trường cho môi trường local offl
   - Không cố định cứng một cổng duy nhất nếu dễ xung đột trên máy người dùng.
   - Thiết kế cơ chế dò cổng trống khi khởi động và truyền động cổng đó vào biến môi trường của tiến trình con.
 - **Bảo mật cấu hình:**
-  - Sinh ngẫu nhiên khóa xác thực API (`GLOBAL_API_KEY`) cho từng cài đặt/máy.
+  - Sinh ngẫu nhiên khóa xác thực API (`AUTHENTICATION_API_KEY`) cho từng cài đặt/máy.
   - Giới hạn lắng nghe ở giao diện mạng nội bộ (`127.0.0.1`) thay vì mở ra toàn mạng.
 
 ---

@@ -67,5 +67,5 @@ Biến toàn bộ thành 1 file cài đặt duy nhất cho người dùng cuối
 Hoàn thiện các lớp bảo vệ trước khi bàn giao cho người dùng cuối.
 
 - **Kiểm soát rủi ro tài khoản WhatsApp:** Thiết lập giới hạn tần suất gửi, khoảng nghỉ ngẫu nhiên giữa các tin nhắn và cảnh báo rõ cho người dùng về rủi ro spam/khóa số.
-- **Bảo mật cấu hình cục bộ:** Sinh ngẫu nhiên `GLOBAL_API_KEY` cho từng cài đặt hoặc khóa truy cập cổng local chỉ ở `127.0.0.1` để ứng dụng lạ trên cùng máy không gọi trái phép.
+- **Bảo mật cấu hình cục bộ:** Sinh ngẫu nhiên `AUTHENTICATION_API_KEY` cho từng cài đặt hoặc khóa truy cập cổng local chỉ ở `127.0.0.1` để ứng dụng lạ trên cùng máy không gọi trái phép.
 - **Kế hoạch backup & hỗ trợ:** Hướng dẫn người dùng cách sao lưu/khôi phục thư mục dữ liệu khi đổi máy hoặc gặp sự cố.

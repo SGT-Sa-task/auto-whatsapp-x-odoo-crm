@@ -42,11 +42,11 @@ flowchart LR
 
 ### 1.1. Trách nhiệm từng khối
 
-| Khối thành phần                                          | Vai trò & Trách nhiệm chính                                                                                                                                                                                                                                                                                                                                                 | Ràng buộc bắt buộc                                                                                                                                                                                               |
-| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **1. Desktop Shell** _(Electron hoặc Tauri)_             | - Quản lý vòng đời ứng dụng: Single-instance lock, System Tray, chạy nền/khởi động cùng OS, thoát an toàn.<br>- Điều phối thứ tự bật/tắt tiến trình con (`PostgreSQL` → `Evolution API`).<br>- Dò cổng trống động trên `127.0.0.1`, sinh & lưu khóa `GLOBAL_API_KEY` cục bộ.<br>- Cung cấp cầu nối giao tiếp (IPC / local HTTP) cho giao diện Desktop và Browser Extension. | - Không đóng vai trò database hay xử lý giao thức WhatsApp trực tiếp.<br>- Phải dọn sạch toàn bộ tiến trình con khi thoát (tránh zombie process).                                                                |
-| **2. Embedded PostgreSQL** _(Portable / Bundled Binary)_ | - Lưu trữ bền vững toàn bộ dữ liệu ứng dụng: instances, phiên đăng nhập WhatsApp (auth state), tin nhắn, danh bạ, lịch sử chat, cài đặt.<br>- Chạy cục bộ theo phiên do Desktop Shell bật/tắt (`initdb` lần đầu, `pg_ctl` / `postgres` khi vận hành).                                                                                                                       | - Chỉ lắng nghe trên `127.0.0.1:<pg_port>` (`listen_addresses = '127.0.0.1'`).<br>- Thư mục dữ liệu (`pgdata/`) **bắt buộc** nằm ở vùng Persistent User Data, tuyệt đối không nằm trong thư mục cài đặt chỉ đọc. |
-| **3. Evolution API Engine** _(Child Process)_            | - Chạy Node.js/NestJS + Baileys dưới dạng tiến trình con do Desktop Shell spawn.<br>- Đọc cấu hình hoàn toàn từ biến môi trường của phiên chạy hiện tại.<br>- Kết nối trực tiếp PostgreSQL nội bộ để lưu dữ liệu và chạy migration tự động.<br>- Tự quản lý cache/trạng thái tạm thời trong bộ nhớ tiến trình (`CACHE_LOCAL_ENABLED=true`).                                 | - **Tắt hoàn toàn Redis** (`CACHE_REDIS_ENABLED=false`).<br>- Chỉ phục vụ trên `127.0.0.1:<api_port>`, mọi yêu cầu quản trị bắt buộc xác thực qua header `apikey`.                                               |
+| Khối thành phần                                          | Vai trò & Trách nhiệm chính                                                                                                                                                                                                                                                                                                                                                         | Ràng buộc bắt buộc                                                                                                                                                                                               |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1. Desktop Shell** _(Electron hoặc Tauri)_             | - Quản lý vòng đời ứng dụng: Single-instance lock, System Tray, chạy nền/khởi động cùng OS, thoát an toàn.<br>- Điều phối thứ tự bật/tắt tiến trình con (`PostgreSQL` → `Evolution API`).<br>- Dò cổng trống động trên `127.0.0.1`, sinh & lưu khóa `AUTHENTICATION_API_KEY` cục bộ.<br>- Cung cấp cầu nối giao tiếp (IPC / local HTTP) cho giao diện Desktop và Browser Extension. | - Không đóng vai trò database hay xử lý giao thức WhatsApp trực tiếp.<br>- Phải dọn sạch toàn bộ tiến trình con khi thoát (tránh zombie process).                                                                |
+| **2. Embedded PostgreSQL** _(Portable / Bundled Binary)_ | - Lưu trữ bền vững toàn bộ dữ liệu ứng dụng: instances, phiên đăng nhập WhatsApp (auth state), tin nhắn, danh bạ, lịch sử chat, cài đặt.<br>- Chạy cục bộ theo phiên do Desktop Shell bật/tắt (`initdb` lần đầu, `pg_ctl` / `postgres` khi vận hành).                                                                                                                               | - Chỉ lắng nghe trên `127.0.0.1:<pg_port>` (`listen_addresses = '127.0.0.1'`).<br>- Thư mục dữ liệu (`pgdata/`) **bắt buộc** nằm ở vùng Persistent User Data, tuyệt đối không nằm trong thư mục cài đặt chỉ đọc. |
+| **3. Evolution API Engine** _(Child Process)_            | - Chạy Node.js/NestJS + Baileys dưới dạng tiến trình con do Desktop Shell spawn.<br>- Đọc cấu hình hoàn toàn từ biến môi trường của phiên chạy hiện tại.<br>- Kết nối trực tiếp PostgreSQL nội bộ để lưu dữ liệu và chạy migration tự động.<br>- Tự quản lý cache/trạng thái tạm thời trong bộ nhớ tiến trình (`CACHE_LOCAL_ENABLED=true`).                                         | - **Tắt hoàn toàn Redis** (`CACHE_REDIS_ENABLED=false`).<br>- Chỉ phục vụ trên `127.0.0.1:<api_port>`, mọi yêu cầu quản trị bắt buộc xác thực qua header `apikey`.                                               |
 
 ### 1.2. Ranh giới giao tiếp & Bảo mật cục bộ (`127.0.0.1`)
 
@@ -55,8 +55,8 @@ flowchart LR
    - Evolution API lắng nghe cổng động `<api_port>` và khai báo `SERVER_URL=http://127.0.0.1:<api_port>`.
    - **Lưu ý kiểm thử Giai đoạn 2–3:** Mặc định một số bản phát hành Evolution API gọi `app.listen(SERVER_PORT)` không truyền tham số host (khiến Node.js bind `0.0.0.0` / `::`). Ở Giai đoạn 2, cần kiểm tra trực tiếp mã nguồn/nhánh Evolution API được chọn; nếu biến host chưa được hỗ trợ gốc, Desktop Shell phải truyền wrapper/patch bind cứng `127.0.0.1` để chặn truy cập từ máy khác trong cùng mạng LAN.
 2. **Xác thực nội bộ:**
-   - Giao tiếp từ Desktop UI / Extension tới Evolution API sử dụng `GLOBAL_API_KEY` duy nhất cho từng máy/cài đặt.
-   - Không lưu thông tin nhạy cảm (`GLOBAL_API_KEY`, mật khẩu DB) vào thư mục cài đặt hay file log.
+   - Giao tiếp từ Desktop UI / Extension tới Evolution API sử dụng `AUTHENTICATION_API_KEY` duy nhất cho từng máy/cài đặt.
+   - Không lưu thông tin nhạy cảm (`AUTHENTICATION_API_KEY`, mật khẩu DB) vào thư mục cài đặt hay file log.
 3. **Truyền cấu hình qua Process Environment:**
    - Desktop Shell truyền biến môi trường trực tiếp vào `env` khi spawn tiến trình Evolution API, hạn chế ghi file `.env` chứa secret dạng plaintext vào thư mục cài đặt.
 
@@ -147,12 +147,12 @@ Tất cả các biến dưới đây được Desktop Shell (hoặc `.env` ở G
 | `DATABASE_SAVE_DATA_LABELS`       | `true`                                                                           | Lưu nhãn phân loại vào PostgreSQL.                                                                                                                  |
 | `DATABASE_SAVE_DATA_HISTORIC`     | `true`                                                                           | Lưu đồng bộ lịch sử hội thoại.                                                                                                                      |
 
-#### D. Bảo Mật & Xác Thực (`GLOBAL_API_KEY`)
+#### D. Bảo Mật & Xác Thực (`AUTHENTICATION_API_KEY`)
 
 | Biến môi trường                            | Giá trị chuẩn            | Mô tả & Quy tắc                                                                                                        |
 | ------------------------------------------ | ------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
 | `AUTHENTICATION_TYPE`                      | `apikey`                 | Phương thức xác thực chuẩn của Evolution API v2.                                                                       |
-| `GLOBAL_API_KEY`                           | `<csprng_random_64_hex>` | Khóa API master sinh ngẫu nhiên duy nhất cho từng cài đặt/máy. Mọi request tới Evolution API phải kèm header `apikey`. |
+| `AUTHENTICATION_API_KEY`                   | `<csprng_random_64_hex>` | Khóa API master sinh ngẫu nhiên duy nhất cho từng cài đặt/máy. Mọi request tới Evolution API phải kèm header `apikey`. |
 | `AUTHENTICATION_EXPOSE_IN_FETCH_INSTANCES` | `false`                  | Không lộ API key/token nhạy cảm khi liệt kê danh sách instance.                                                        |
 
 #### E. Logging, Phiên & Telemetry Nội Bộ
@@ -193,12 +193,12 @@ Không gán cứng duy nhất cổng `5432` hoặc `8080` vì máy người dùn
 3. **Truyền động vào tiến trình con:**
    - Cập nhật đồng bộ `PG_PORT`, `DATABASE_CONNECTION_URI`, `SERVER_PORT`, `SERVER_URL` trong bộ nhớ và truyền qua `env` khi spawn tiến trình, không ghi đè file trong Tầng 1.
 
-### 3.4. Quy trình sinh & lưu trữ `GLOBAL_API_KEY`
+### 3.4. Quy trình sinh & lưu trữ `AUTHENTICATION_API_KEY`
 
 - **Thời điểm sinh:** Lần khởi chạy đầu tiên (First-run initialization), trước khi spawn Evolution API.
 - **Thuật toán:** Sinh tối thiểu 32 byte ngẫu nhiên bằng CSPRNG của nền tảng (Node.js `crypto.randomBytes(32).toString('hex')` hoặc Rust `rand::rngs::OsRng`), cho ra chuỗi 64 ký tự hex (256-bit entropy).
 - **Lưu trữ:** Lưu trong Tầng 2 (`USER_DATA_DIR/config/`), ưu tiên mã hóa bằng cơ chế bảo vệ bí mật của OS khi lên Desktop Shell (Windows DPAPI / macOS Keychain / Linux Secret Service) hoặc phân quyền file chỉ chủ sở hữu được đọc (`0600`).
-- **Tuyệt đối tránh:** Không commit key thật vào Git, không gán key cố định trong bộ cài đặt, và không in giá trị `GLOBAL_API_KEY` ra log.
+- **Tuyệt đối tránh:** Không commit key thật vào Git, không gán key cố định trong bộ cài đặt, và không in giá trị `AUTHENTICATION_API_KEY` ra log.
 
 ---
 
@@ -210,7 +210,7 @@ Không gán cứng duy nhất cổng `5432` hoặc `8080` vì máy người dùn
 flowchart TD
     Start(["Khởi động Desktop App"]) --> Lock{"Kiểm tra Single-Instance Lock"}
     Lock -->|"Đã có instance chạy"| FocusExisting(["Focus cửa sổ hiện có & Thoát"])
-    Lock -->|"Chưa có instance"| InitDirs["Khởi tạo 3 tầng thư mục<br/>Đọc/Tạo config & GLOBAL_API_KEY"]
+    Lock -->|"Chưa có instance"| InitDirs["Khởi tạo 3 tầng thư mục<br/>Đọc/Tạo config & AUTHENTICATION_API_KEY"]
 
     InitDirs --> ProbePorts["Dò cổng trống trên 127.0.0.1<br/>(pg_port, api_port)"]
     ProbePorts --> CheckPGData{"pgdata/PG_VERSION tồn tại?"}
@@ -246,7 +246,7 @@ flowchart TD
 ### 4.2. Chi tiết luồng Khởi động (Startup Sequence)
 
 1. **Khóa đơn phiên (Single-Instance Lock):** Đảm bảo tại một thời điểm chỉ có một Desktop Shell quản lý thư mục `pgdata/`, tránh lỗi corrupt dữ liệu hoặc xung đột `postmaster.pid`.
-2. **Chuẩn bị thư mục & bí mật:** Tạo các thư mục Tầng 2 và Tầng 3 nếu chưa tồn tại; nạp `GLOBAL_API_KEY` và thông tin đăng nhập DB (hoặc sinh mới ở lần chạy đầu tiên).
+2. **Chuẩn bị thư mục & bí mật:** Tạo các thư mục Tầng 2 và Tầng 3 nếu chưa tồn tại; nạp `AUTHENTICATION_API_KEY` và thông tin đăng nhập DB (hoặc sinh mới ở lần chạy đầu tiên).
 3. **Cấp phát cổng động:** Tìm `<pg_port>` và `<api_port>` khả dụng trên `127.0.0.1`.
 4. **Kiểm tra & Khởi tạo PostgreSQL:**
    - Nếu là lần đầu (`pgdata/PG_VERSION` chưa có): chạy `initdb` với encoding `UTF8`, tài khoản riêng `<pg_user>` và cơ chế `scram-sha-256`.
@@ -256,7 +256,7 @@ flowchart TD
    - Kiểm tra sẵn sàng bằng `pg_isready -h 127.0.0.1 -p <pg_port> -U <pg_user>` (và có thể kiểm tra thêm truy vấn `SELECT 1`) với cơ chế polling (ví dụ mỗi 250ms, timeout 15–30s).
    - Ở lần đầu tiên, tạo database `<pg_database>` nếu chưa tồn tại.
 6. **Khởi động Evolution API:**
-   - Tạo tập biến môi trường trong bộ nhớ gồm `DATABASE_CONNECTION_URI`, `CACHE_REDIS_ENABLED=false`, `CACHE_LOCAL_ENABLED=true`, `SERVER_PORT`, `SERVER_URL`, `GLOBAL_API_KEY`.
+   - Tạo tập biến môi trường trong bộ nhớ gồm `DATABASE_CONNECTION_URI`, `CACHE_REDIS_ENABLED=false`, `CACHE_LOCAL_ENABLED=true`, `SERVER_PORT`, `SERVER_URL`, `AUTHENTICATION_API_KEY`.
    - Spawn tiến trình con Evolution API, điều hướng `stdout`/`stderr` vào `logs/evolution-api.log`.
    - Theo dõi đồng thời sự kiện thoát sớm (crash listener) và polling HTTP `GET http://127.0.0.1:<api_port>/` cho tới khi trả về HTTP ready.
 7. **Sẵn sàng phục vụ:** Hiển thị cửa sổ UI / cập nhật trạng thái System Tray sang Ready và thông báo cho Browser Extension (nếu kết nối).
@@ -291,7 +291,7 @@ Giai đoạn 2 ([ke-hoach-trien-khai.md](./ke-hoach-trien-khai.md)) tập trung 
    - Xác nhận log khởi động không báo lỗi kết nối Redis khi `CACHE_REDIS_ENABLED=false` và `CACHE_LOCAL_ENABLED=true`.
    - Kiểm tra netstat (`netstat -ano` trên Windows) để xác nhận tiến trình chỉ mở socket ở `127.0.0.1` (nếu Evolution API bind `0.0.0.0`, ghi nhận task bổ sung wrapper/patch bind `127.0.0.1`).
 3. **Kiểm thử chức năng WhatsApp & Bền vững phiên (Session Persistence):**
-   - Tạo instance qua API kèm header `apikey` (`GLOBAL_API_KEY`).
+   - Tạo instance qua API kèm header `apikey` (`AUTHENTICATION_API_KEY`).
    - Sinh QR code / pairing code và kết nối thử một tài khoản WhatsApp test.
    - Gửi tin nhắn text/media và nhận webhook về endpoint cục bộ (`127.0.0.1`).
    - **Bài test bắt buộc:** Tắt hẳn Evolution API và PostgreSQL, khởi động lại theo đúng trình tự Stage 1, xác minh phiên WhatsApp tự kết nối lại thành công mà **không cần quét lại QR**.
@@ -301,7 +301,7 @@ Giai đoạn 2 ([ke-hoach-trien-khai.md](./ke-hoach-trien-khai.md)) tập trung 
 Theo kết quả kiểm tra thực tế trên máy dev Windows và các thư mục anh em trong `E:\ProjectArchive\SaigonTrade`:
 
 - **Ngữ cảnh tích hợp trong `SaigonTrade`:**
-  - Repo có sẵn thư mục extension (`extensions/auto-whatsapp-siro-team`, `extendsions/siro-extendsion` Chrome MV3) và mẫu kiểm thử webhook cục bộ (`external-project-test/test-webhook-whatsapp` lắng nghe trên `127.0.0.1:5000`). Kiến trúc `127.0.0.1` + `GLOBAL_API_KEY` của Stage 1 đảm bảo Extension và webhook test local giao tiếp an toàn với Evolution API.
+  - Repo có sẵn thư mục extension (`extensions/auto-whatsapp-siro-team`, `extendsions/siro-extendsion` Chrome MV3) và mẫu kiểm thử webhook cục bộ (`external-project-test/test-webhook-whatsapp` lắng nghe trên `127.0.0.1:5000`). Kiến trúc `127.0.0.1` + `AUTHENTICATION_API_KEY` của Stage 1 đảm bảo Extension và webhook test local giao tiếp an toàn với Evolution API.
   - Khác với `intern-tasks/*` (vốn ignore `.vscode/`), repo `auto-whatsapp` giữ `.vscode/` trong Git để đồng bộ cấu hình IDE (cspell tiếng Việt, formatter, task kiểm tra môi trường).
 - **Công cụ đã sẵn sàng vs. Cần bổ sung cho Giai đoạn 2–3:**
   - **Đã có sẵn:** Node.js (`v23.11.0` active và `20.10.0` trong `nvm`), `npm` (`10.9.2`), `Git` (`2.43.0`), `Python` (`3.11.9`), `Docker` (`29.9.2`), `VS Code` / `Antigravity`.

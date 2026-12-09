@@ -1,4 +1,5 @@
-import { invokeCommand, isTauriRuntime } from '@/services/plugins/tauri';
+import { commands } from '@/services/bindings.generated';
+import { isTauriRuntime, unwrapSpectaResult } from '@/services/plugins/tauri';
 import type { RecentLogs } from '@/types/models';
 import { mockCommands } from './mock';
 
@@ -6,7 +7,7 @@ export async function getRecentLogs(maxLines = 120): Promise<RecentLogs> {
   if (!isTauriRuntime()) {
     return mockCommands.getRecentLogs(maxLines);
   }
-  return invokeCommand('get_recent_logs', { maxLines });
+  return unwrapSpectaResult(await commands.getRecentLogs(maxLines));
 }
 
 export async function openLogsFolder(): Promise<void> {
@@ -14,7 +15,7 @@ export async function openLogsFolder(): Promise<void> {
     mockCommands.openLogsFolder();
     return;
   }
-  return invokeCommand('open_logs_folder');
+  unwrapSpectaResult(await commands.openLogsFolder());
 }
 
 export async function quitApp(): Promise<void> {
@@ -22,5 +23,5 @@ export async function quitApp(): Promise<void> {
     mockCommands.quitApp();
     return;
   }
-  return invokeCommand('quit_app');
+  unwrapSpectaResult(await commands.quitApp());
 }

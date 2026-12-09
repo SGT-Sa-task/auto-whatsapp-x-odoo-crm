@@ -6,7 +6,7 @@ pub const ENV_LOCAL_DOCKER: &str = "local-docker";
 pub const ENV_VPS: &str = "vps";
 
 /// Persistent connection profile stored in `%LOCALAPPDATA%\AutoWhatsApp\config\client.json`.
-#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq, specta::Type)]
 pub struct ConnectionConfig {
     pub server_url: String,
     pub api_key: String,

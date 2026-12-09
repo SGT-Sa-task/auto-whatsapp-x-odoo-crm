@@ -6,7 +6,7 @@ use serde::Serialize;
 pub type AppResult<T> = Result<T, AppError>;
 
 /// Standardized error type serialized to the Tauri frontend.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(tag = "kind", content = "message")]
 pub enum AppError {
     Validation(String), // Lỗi Validation là lỗi khi dữ liệu đầu vào không hợp lệ

@@ -8,6 +8,7 @@ use crate::{
 };
 
 #[tauri::command]
+#[specta::specta]
 pub fn get_client_status(state: State<'_, AppState>) -> AppResult<ClientStatus> {
     state
         .status
@@ -17,11 +18,13 @@ pub fn get_client_status(state: State<'_, AppState>) -> AppResult<ClientStatus> 
 }
 
 #[tauri::command]
+#[specta::specta]
 pub fn get_connection_config(state: State<'_, AppState>) -> AppResult<ConnectionConfig> {
     state.current_config()
 }
 
 #[tauri::command]
+#[specta::specta]
 pub fn save_connection_config(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -49,6 +52,7 @@ pub fn save_connection_config(
 }
 
 #[tauri::command]
+#[specta::specta]
 pub fn test_connection(app: AppHandle) -> AppResult<HealthCheckResult> {
     Ok(run_connection_check(&app))
 }

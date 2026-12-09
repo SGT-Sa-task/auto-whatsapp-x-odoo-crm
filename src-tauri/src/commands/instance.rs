@@ -11,12 +11,14 @@ use crate::{
 };
 
 #[tauri::command]
+#[specta::specta]
 pub fn list_instances(state: State<'_, AppState>) -> AppResult<Value> {
     let cfg = state.current_config()?;
     request_evolution_api(&cfg, "GET", "/instance/fetchInstances", None)
 }
 
 #[tauri::command]
+#[specta::specta]
 pub fn create_instance(
     state: State<'_, AppState>,
     instance_name: String,
@@ -38,6 +40,7 @@ pub fn create_instance(
 }
 
 #[tauri::command]
+#[specta::specta]
 pub fn connect_instance(state: State<'_, AppState>, instance_name: String) -> AppResult<Value> {
     let cfg = state.current_config()?;
     request_evolution_api(
@@ -49,6 +52,7 @@ pub fn connect_instance(state: State<'_, AppState>, instance_name: String) -> Ap
 }
 
 #[tauri::command]
+#[specta::specta]
 pub fn get_instance_status(state: State<'_, AppState>, instance_name: String) -> AppResult<Value> {
     let cfg = state.current_config()?;
     request_evolution_api(
@@ -60,6 +64,7 @@ pub fn get_instance_status(state: State<'_, AppState>, instance_name: String) ->
 }
 
 #[tauri::command]
+#[specta::specta]
 pub fn logout_instance(state: State<'_, AppState>, instance_name: String) -> AppResult<Value> {
     let cfg = state.current_config()?;
     request_evolution_api(
@@ -71,6 +76,7 @@ pub fn logout_instance(state: State<'_, AppState>, instance_name: String) -> App
 }
 
 #[tauri::command]
+#[specta::specta]
 pub fn delete_instance(state: State<'_, AppState>, instance_name: String) -> AppResult<Value> {
     let cfg = state.current_config()?;
     request_evolution_api(
@@ -82,6 +88,7 @@ pub fn delete_instance(state: State<'_, AppState>, instance_name: String) -> App
 }
 
 #[tauri::command]
+#[specta::specta]
 pub fn send_test_message(
     state: State<'_, AppState>,
     instance_name: String,

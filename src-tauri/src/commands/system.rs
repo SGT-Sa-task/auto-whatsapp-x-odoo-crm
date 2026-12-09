@@ -40,6 +40,7 @@ pub(crate) fn open_folder_in_os(dir: &Path) -> AppResult<()> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub fn get_recent_logs(
     state: State<'_, AppState>,
     max_lines: Option<usize>,
@@ -51,11 +52,13 @@ pub fn get_recent_logs(
 }
 
 #[tauri::command]
+#[specta::specta]
 pub fn open_logs_folder(state: State<'_, AppState>) -> AppResult<()> {
     open_folder_in_os(&state.paths.logs_dir)
 }
 
 #[tauri::command]
+#[specta::specta]
 pub fn quit_app(app: AppHandle) -> AppResult<()> {
     app.state::<AppState>()
         .is_quitting

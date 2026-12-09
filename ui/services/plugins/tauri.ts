@@ -1,6 +1,17 @@
 import { invoke as tauriInvoke } from '@tauri-apps/api/core';
 import { listen as tauriListen, type EventCallback } from '@tauri-apps/api/event';
+import type { Result } from '@/services/bindings.generated';
 import type { TauriCommandMap, TauriEventMap, UnlistenFn } from '@/types/ipc.types';
+
+/**
+ * Unwraps a `tauri-specta` Result<T, E>, throwing the error payload if status is "error".
+ */
+export function unwrapSpectaResult<T, E>(res: Result<T, E>): T {
+  if (res.status === 'error') {
+    throw res.error;
+  }
+  return res.data;
+}
 
 interface TauriWindowLike {
   __TAURI_INTERNALS__?: unknown;

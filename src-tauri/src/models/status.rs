@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Serializable thin-client directory summary exposed to the UI.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 pub struct AppPathsSummary {
     pub dev_mode: bool,
     pub config_dir: String,
@@ -10,7 +10,7 @@ pub struct AppPathsSummary {
 }
 
 /// Snapshot of client connection state returned to the UI and emitted via events.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 pub struct ClientStatus {
     pub connected: bool,
     pub authenticated: bool,
@@ -25,7 +25,7 @@ pub struct ClientStatus {
 }
 
 /// Result of checking connectivity & API key authentication against Evolution API.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 pub struct HealthCheckResult {
     pub reachable: bool,
     pub authenticated: bool,
@@ -36,7 +36,7 @@ pub struct HealthCheckResult {
 }
 
 /// Recent client log snapshot returned to the Desktop UI.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 pub struct RecentLogs {
     pub shell: String,
 }

@@ -1,4 +1,5 @@
-import { invokeCommand, isTauriRuntime } from '@/services/plugins/tauri';
+import { commands } from '@/services/bindings.generated';
+import { isTauriRuntime, unwrapSpectaResult } from '@/services/plugins/tauri';
 import type {
   CrmDeal,
   OdooConnectionConfig,
@@ -18,7 +19,9 @@ export async function testOdooConnection(
   if (!isTauriRuntime()) {
     return mockCommands.testOdooConnection(config);
   }
-  return invokeCommand('odoo_test_connection', { config });
+  return unwrapSpectaResult(
+    await commands.odooTestConnection(config),
+  ) as unknown as OdooTestResult;
 }
 
 /**
@@ -31,7 +34,9 @@ export async function fetchOdooDeals(
   if (!isTauriRuntime()) {
     return mockCommands.fetchOdooDeals(config, filter);
   }
-  return invokeCommand('odoo_fetch_deals', { config, filter });
+  return unwrapSpectaResult(
+    await commands.odooFetchDeals(config, filter),
+  ) as unknown as CrmDeal[];
 }
 
 /**
@@ -44,7 +49,9 @@ export async function checkWhatsappNumber(
   if (!isTauriRuntime()) {
     return mockCommands.checkWhatsappNumber(instanceName, phone);
   }
-  return invokeCommand('wa_check_number', { instanceName, phone });
+  return unwrapSpectaResult(
+    await commands.waCheckNumber(instanceName, phone),
+  ) as unknown as WaCheckResult;
 }
 
 /**
@@ -58,7 +65,9 @@ export async function sendCrmDealMessage(
   if (!isTauriRuntime()) {
     return mockCommands.sendCrmDealMessage(instanceName, phone, text);
   }
-  return invokeCommand('wa_send_message', { instanceName, phone, text });
+  return unwrapSpectaResult(
+    await commands.waSendMessage(instanceName, phone, text),
+  ) as unknown as GenericEvolutionResponse;
 }
 
 /**
@@ -73,10 +82,7 @@ export async function updateOdooDealResult(
   if (!isTauriRuntime()) {
     return mockCommands.updateOdooDealResult(config, dealId, note, targetStageId);
   }
-  return invokeCommand('odoo_update_deal', {
-    config,
-    dealId,
-    note,
-    targetStageId,
-  });
+  return unwrapSpectaResult(
+    await commands.odooUpdateDeal(config, dealId, note, targetStageId ?? null),
+  );
 }

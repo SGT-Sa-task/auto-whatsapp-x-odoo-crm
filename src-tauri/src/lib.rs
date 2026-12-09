@@ -12,11 +12,13 @@ use std::{
     },
 };
 
+use specta_typescript::{BigIntExportBehavior, Typescript};
 use tauri::{
     menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem},
     tray::{TrayIconBuilder, TrayIconEvent},
     AppHandle, Manager, RunEvent, WindowEvent,
 };
+use tauri_specta::{collect_commands, Builder};
 
 use crate::{
     commands::system::open_folder_in_os,
@@ -45,9 +47,51 @@ fn toggle_main_window(app: &AppHandle) {
     }
 }
 
+fn specta_builder() -> Builder<tauri::Wry> {
+    Builder::<tauri::Wry>::new().commands(collect_commands![
+        commands::config::get_client_status,
+        commands::config::get_connection_config,
+        commands::config::save_connection_config,
+        commands::config::test_connection,
+        commands::instance::list_instances,
+        commands::instance::create_instance,
+        commands::instance::connect_instance,
+        commands::instance::get_instance_status,
+        commands::instance::logout_instance,
+        commands::instance::delete_instance,
+        commands::instance::send_test_message,
+        commands::system::get_recent_logs,
+        commands::system::open_logs_folder,
+        commands::system::quit_app,
+        commands::crm::odoo_test_connection,
+        commands::crm::odoo_fetch_deals,
+        commands::crm::odoo_update_deal,
+        commands::crm::wa_check_number,
+        commands::crm::wa_send_message,
+        commands::auth::auth_login,
+        commands::auth::auth_logout,
+        commands::auth::auth_restore_session
+    ])
+}
+
+fn export_typescript_bindings(builder: &Builder<tauri::Wry>) {
+    let ts = Typescript::default()
+        .header("// @ts-nocheck\n/* eslint-disable */")
+        .bigint(BigIntExportBehavior::Number);
+
+    builder
+        .export(ts, "../ui/services/bindings.generated.ts")
+        .expect("Failed to export TypeScript bindings");
+}
+
 /// Entrypoint for the Auto-WhatsApp Tauri v2 Thin Client.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let specta = specta_builder();
+
+    #[cfg(debug_assertions)]
+    export_typescript_bindings(&specta);
+
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             show_or_focus_main(app);
@@ -165,30 +209,7 @@ pub fn run() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![
-            commands::config::get_client_status,
-            commands::config::get_connection_config,
-            commands::config::save_connection_config,
-            commands::config::test_connection,
-            commands::instance::list_instances,
-            commands::instance::create_instance,
-            commands::instance::connect_instance,
-            commands::instance::get_instance_status,
-            commands::instance::logout_instance,
-            commands::instance::delete_instance,
-            commands::instance::send_test_message,
-            commands::system::get_recent_logs,
-            commands::system::open_logs_folder,
-            commands::system::quit_app,
-            commands::crm::odoo_test_connection,
-            commands::crm::odoo_fetch_deals,
-            commands::crm::odoo_update_deal,
-            commands::crm::wa_check_number,
-            commands::crm::wa_send_message,
-            commands::auth::auth_login,
-            commands::auth::auth_logout,
-            commands::auth::auth_restore_session
-        ])
+        .invoke_handler(specta.invoke_handler())
         .build(tauri::generate_context!())
         .expect("error while building Auto-WhatsApp Thin Client")
         .run(|app, event| {
@@ -199,4 +220,14 @@ pub fn run() {
                 }
             }
         });
+}
+
+#[cfg(test)]
+mod specta_tests {
+    use super::*;
+
+    #[test]
+    fn export_bindings() {
+        export_typescript_bindings(&specta_builder());
+    }
 }

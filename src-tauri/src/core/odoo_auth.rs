@@ -24,8 +24,8 @@ pub fn load_odoo_auth_config() -> AppResult<OdooAuthConfig> {
 
     let odoo_url = env::var("ODOO_URL")
         .map_err(|_| AppError::Config("Thiếu cấu hình ODOO_URL".to_string()))?;
-    let odoo_database = env::var("ODOO_DATABASE")
-        .map_err(|_| AppError::Config("Thiếu cấu hình ODOO_DATABASE".to_string()));
+    let odoo_database =
+        env::var("ODOO_DB").map_err(|_| AppError::Config("Thiếu cấu hình ODOO_DB".to_string()));
 
     let parsed_url = parse_odoo_url(&odoo_url)?;
 

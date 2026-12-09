@@ -1,4 +1,5 @@
-import { invokeCommand, isTauriRuntime } from '@/services/plugins/tauri';
+import { commands } from '@/services/bindings.generated';
+import { isTauriRuntime, unwrapSpectaResult } from '@/services/plugins/tauri';
 import type {
   ConnectInstanceResponse,
   CreateInstanceResponse,
@@ -12,7 +13,7 @@ export async function listInstances(): Promise<ListInstancesResponse> {
   if (!isTauriRuntime()) {
     return mockCommands.listInstances();
   }
-  return invokeCommand('list_instances');
+  return unwrapSpectaResult(await commands.listInstances()) as unknown as ListInstancesResponse;
 }
 
 export async function createInstance(
@@ -22,35 +23,45 @@ export async function createInstance(
   if (!isTauriRuntime()) {
     return mockCommands.createInstance(instanceName);
   }
-  return invokeCommand('create_instance', { instanceName, qrcode });
+  return unwrapSpectaResult(
+    await commands.createInstance(instanceName, qrcode),
+  ) as unknown as CreateInstanceResponse;
 }
 
 export async function connectInstance(instanceName: string): Promise<ConnectInstanceResponse> {
   if (!isTauriRuntime()) {
     return mockCommands.connectInstance(instanceName);
   }
-  return invokeCommand('connect_instance', { instanceName });
+  return unwrapSpectaResult(
+    await commands.connectInstance(instanceName),
+  ) as unknown as ConnectInstanceResponse;
 }
 
 export async function getInstanceStatus(instanceName: string): Promise<InstanceStateResponse> {
   if (!isTauriRuntime()) {
     return mockCommands.getInstanceStatus(instanceName);
   }
-  return invokeCommand('get_instance_status', { instanceName });
+  return unwrapSpectaResult(
+    await commands.getInstanceStatus(instanceName),
+  ) as unknown as InstanceStateResponse;
 }
 
 export async function logoutInstance(instanceName: string): Promise<GenericEvolutionResponse> {
   if (!isTauriRuntime()) {
     return mockCommands.logoutInstance(instanceName);
   }
-  return invokeCommand('logout_instance', { instanceName });
+  return unwrapSpectaResult(
+    await commands.logoutInstance(instanceName),
+  ) as unknown as GenericEvolutionResponse;
 }
 
 export async function deleteInstance(instanceName: string): Promise<GenericEvolutionResponse> {
   if (!isTauriRuntime()) {
     return mockCommands.deleteInstance(instanceName);
   }
-  return invokeCommand('delete_instance', { instanceName });
+  return unwrapSpectaResult(
+    await commands.deleteInstance(instanceName),
+  ) as unknown as GenericEvolutionResponse;
 }
 
 export async function sendTestMessage(
@@ -61,5 +72,7 @@ export async function sendTestMessage(
   if (!isTauriRuntime()) {
     return mockCommands.sendTestMessage(instanceName, number, text);
   }
-  return invokeCommand('send_test_message', { instanceName, number, text });
+  return unwrapSpectaResult(
+    await commands.sendTestMessage(instanceName, number, text),
+  ) as unknown as GenericEvolutionResponse;
 }

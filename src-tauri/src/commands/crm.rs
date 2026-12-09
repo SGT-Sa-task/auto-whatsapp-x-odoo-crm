@@ -16,11 +16,13 @@ use crate::{
 };
 
 #[tauri::command]
+#[specta::specta]
 pub fn odoo_test_connection(config: OdooConnectionConfig) -> AppResult<OdooTestResult> {
     odoo_client::test_connection_and_metadata(&config)
 }
 
 #[tauri::command]
+#[specta::specta]
 pub fn odoo_fetch_deals(
     config: OdooConnectionConfig,
     filter: OdooDealFilter,
@@ -29,6 +31,7 @@ pub fn odoo_fetch_deals(
 }
 
 #[tauri::command]
+#[specta::specta]
 pub fn odoo_update_deal(
     config: OdooConnectionConfig,
     deal_id: i64,
@@ -39,6 +42,7 @@ pub fn odoo_update_deal(
 }
 
 #[tauri::command]
+#[specta::specta]
 pub fn wa_check_number(
     state: State<'_, AppState>,
     instance_name: String,
@@ -89,6 +93,7 @@ pub fn wa_check_number(
 }
 
 #[tauri::command]
+#[specta::specta]
 pub fn wa_send_message(
     state: State<'_, AppState>,
     instance_name: String,

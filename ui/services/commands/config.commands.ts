@@ -1,4 +1,5 @@
-import { invokeCommand, isTauriRuntime } from '@/services/plugins/tauri';
+import { commands } from '@/services/bindings.generated';
+import { isTauriRuntime, unwrapSpectaResult } from '@/services/plugins/tauri';
 import type { ClientStatus, ConnectionConfig, HealthCheckResult } from '@/types/models';
 import { mockCommands } from './mock';
 
@@ -6,26 +7,26 @@ export async function getClientStatus(): Promise<ClientStatus> {
   if (!isTauriRuntime()) {
     return mockCommands.getClientStatus();
   }
-  return invokeCommand('get_client_status');
+  return unwrapSpectaResult(await commands.getClientStatus());
 }
 
 export async function getConnectionConfig(): Promise<ConnectionConfig> {
   if (!isTauriRuntime()) {
     return mockCommands.getConnectionConfig();
   }
-  return invokeCommand('get_connection_config');
+  return unwrapSpectaResult(await commands.getConnectionConfig());
 }
 
 export async function saveConnectionConfig(config: ConnectionConfig): Promise<ConnectionConfig> {
   if (!isTauriRuntime()) {
     return mockCommands.saveConnectionConfig(config);
   }
-  return invokeCommand('save_connection_config', { config });
+  return unwrapSpectaResult(await commands.saveConnectionConfig(config));
 }
 
 export async function testConnection(): Promise<HealthCheckResult> {
   if (!isTauriRuntime()) {
     return mockCommands.testConnection();
   }
-  return invokeCommand('test_connection');
+  return unwrapSpectaResult(await commands.testConnection());
 }

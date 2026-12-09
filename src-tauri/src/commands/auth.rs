@@ -10,6 +10,7 @@ use crate::{
 };
 
 #[tauri::command]
+#[specta::specta]
 pub async fn auth_login(
     state: State<'_, AppState>,
     login: String,
@@ -42,6 +43,7 @@ pub async fn auth_login(
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn auth_restore_session(state: State<'_, AppState>) -> AppResult<Option<AuthUserInfo>> {
     let cfg = state.odoo_auth_config.clone();
     let config_dir = state.paths.config_dir.clone();
@@ -75,6 +77,7 @@ pub async fn auth_restore_session(state: State<'_, AppState>) -> AppResult<Optio
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn auth_logout(state: State<'_, AppState>) -> AppResult<()> {
     {
         let mut guard = state

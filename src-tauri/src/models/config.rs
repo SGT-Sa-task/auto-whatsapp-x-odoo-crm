@@ -1,5 +1,6 @@
-use serde::{Deserialize, Serialize};
 use std::fmt;
+
+use serde::{Deserialize, Serialize};
 
 pub const ENV_LOCAL_DOCKER: &str = "local-docker";
 pub const ENV_VPS: &str = "vps";

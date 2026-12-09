@@ -7,7 +7,10 @@ use tauri_plugin_store::StoreExt;
 use crate::{
     core::{client::test_connection as probe_connection, logger::log_shell, paths::AppPaths},
     error::{AppError, AppResult},
-    models::{ClientStatus, ConnectionConfig, HealthCheckResult},
+    models::{
+        auth::{OdooAuthConfig, OdooSession},
+        ClientStatus, ConnectionConfig, HealthCheckResult,
+    },
 };
 
 /// Shared application state managed by Tauri.
@@ -17,6 +20,8 @@ pub struct AppState {
     pub status: Arc<Mutex<ClientStatus>>,
     pub status_item: Arc<Mutex<Option<MenuItem<tauri::Wry>>>>,
     pub is_quitting: Arc<AtomicBool>,
+    pub odoo_auth_config: OdooAuthConfig,
+    pub auth_session: Arc<Mutex<Option<OdooSession>>>,
 }
 
 impl AppState {
@@ -75,7 +80,10 @@ pub fn publish_status(app: &AppHandle, state: &AppState, status: &ClientStatus) 
             "disconnected"
         };
         store.set("syncStatus", serde_json::json!(sync_status));
-        store.set("lastConnectionCheck", serde_json::json!(Utc::now().to_rfc3339()));
+        store.set(
+            "lastConnectionCheck",
+            serde_json::json!(Utc::now().to_rfc3339()),
+        );
     }
     let _ = app.emit("client-status", status);
 }
@@ -84,11 +92,7 @@ pub fn publish_status(app: &AppHandle, state: &AppState, status: &ClientStatus) 
 /// and publishes the updated `ClientStatus`.
 pub fn run_connection_check(app: &AppHandle) -> HealthCheckResult {
     let state = app.state::<AppState>();
-    let cfg = state
-        .config
-        .lock()
-        .map(|g| g.clone())
-        .unwrap_or_default();
+    let cfg = state.config.lock().map(|g| g.clone()).unwrap_or_default();
 
     let result = match probe_connection(&cfg) {
         Ok(res) => res,

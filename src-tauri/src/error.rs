@@ -9,14 +9,14 @@ pub type AppResult<T> = Result<T, AppError>;
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "kind", content = "message")]
 pub enum AppError {
-    Validation(String),
-    Config(String),
-    Network(String),
-    Api { status: u16, message: String },
-    Auth(String),
-    Io(String),
-    State(String),
-    Other(String),
+    Validation(String), // Lỗi Validation là lỗi khi dữ liệu đầu vào không hợp lệ
+    Config(String),     // Lỗi Config là lỗi khi cấu hình không hợp lệ
+    Network(String),    // Lỗi Network là lỗi khi mạng không ổn định
+    Api { status: u16, message: String }, // Lỗi Api là lỗi khi gọi API không thành công
+    Auth(String),       // Lỗi Auth là lỗi khi xác thực không thành công
+    Io(String),         // Lỗi Io là lỗi khi đọc/ghi file không thành công
+    State(String), // Lỗi State là lỗi khi app đang chạy nhưng không thể thực hiện một hành động nào đó
+    Other(String), // Lỗi Other là lỗi khi không thể xác định được lỗi
 }
 
 impl fmt::Display for AppError {

@@ -2,8 +2,8 @@ mod commands;
 mod core;
 mod error;
 mod models;
-mod state;
 mod my_services;
+mod state;
 use std::{
     io::{Error, ErrorKind},
     sync::{
@@ -20,7 +20,10 @@ use tauri::{
 
 use crate::{
     commands::system::open_folder_in_os,
-    core::{config::load_connection_config, logger::log_shell, paths::AppPaths},
+    core::{
+        config::load_connection_config, logger::log_shell, odoo_auth::load_odoo_auth_config,
+        paths::AppPaths,
+    },
     state::{build_initial_status, format_tray_status, run_connection_check, AppState},
 };
 
@@ -51,8 +54,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_store::Builder::new().build())
         .setup(|app| {
-            let paths = AppPaths::resolve()
-                .map_err(|e| Error::new(ErrorKind::Other, e))?;
+            let paths = AppPaths::resolve().map_err(|e| Error::new(ErrorKind::Other, e))?;
             paths
                 .ensure_dirs()
                 .map_err(|e| Error::new(ErrorKind::Other, e))?;
@@ -71,15 +73,14 @@ pub fn run() {
                 ),
             );
 
-            let status_item = MenuItemBuilder::with_id("status", format_tray_status(&initial_status))
-                .enabled(false)
-                .build(app)?;
+            let status_item =
+                MenuItemBuilder::with_id("status", format_tray_status(&initial_status))
+                    .enabled(false)
+                    .build(app)?;
             let show_item =
                 MenuItemBuilder::with_id("show_hide", "Show / Hide Window").build(app)?;
-            let check_item =
-                MenuItemBuilder::with_id("test_conn", "Test Connection").build(app)?;
-            let logs_item =
-                MenuItemBuilder::with_id("open_logs", "Open Logs Folder").build(app)?;
+            let check_item = MenuItemBuilder::with_id("test_conn", "Test Connection").build(app)?;
+            let logs_item = MenuItemBuilder::with_id("open_logs", "Open Logs Folder").build(app)?;
             let quit_item = MenuItemBuilder::with_id("quit", "Quit").build(app)?;
 
             let sep1 = PredefinedMenuItem::separator(app)?;
@@ -102,6 +103,7 @@ pub fn run() {
                 .cloned()
                 .ok_or_else(|| Error::new(ErrorKind::NotFound, "Missing app icon"))?;
 
+            // let odoo_auth_config: OdooAuthConfig = load_odoo_auth_config()?;
             TrayIconBuilder::new()
                 .icon(icon)
                 .tooltip("Auto-WhatsApp Thin Client")
@@ -140,6 +142,8 @@ pub fn run() {
                 status: Arc::new(Mutex::new(initial_status)),
                 status_item: Arc::new(Mutex::new(Some(status_item))),
                 is_quitting: Arc::new(AtomicBool::new(false)),
+                auth_session: Arc::new(Mutex::new(None)),
+                odoo_auth_config: load_odoo_auth_config()?,
             });
 
             // Initial non-blocking connection check on startup
@@ -176,6 +180,14 @@ pub fn run() {
             commands::system::get_recent_logs,
             commands::system::open_logs_folder,
             commands::system::quit_app,
+            commands::crm::odoo_test_connection,
+            commands::crm::odoo_fetch_deals,
+            commands::crm::odoo_update_deal,
+            commands::crm::wa_check_number,
+            commands::crm::wa_send_message,
+            commands::auth::auth_login,
+            commands::auth::auth_logout,
+            commands::auth::auth_restore_session
         ])
         .build(tauri::generate_context!())
         .expect("error while building Auto-WhatsApp Thin Client")

@@ -1,7 +1,12 @@
-use crate::error::{AppError, AppResult};
-use crate::models::AppPathsSummary;
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+use crate::{
+    error::{AppError, AppResult},
+    models::AppPathsSummary,
+};
 
 const APP_DIR_NAME: &str = "AutoWhatsApp";
 

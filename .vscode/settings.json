@@ -17,7 +17,9 @@
     "files.trimTrailingWhitespace": false
   },
   "[rust]": {
-    "editor.tabSize": 4
+    "editor.tabSize": 4,
+    "editor.foldingStrategy": "indentation",
+    "editor.defaultFormatter": "rust-lang.rust-analyzer"
   },
   "search.exclude": {
     "**/node_modules": true,
@@ -45,6 +47,7 @@
   "commentTranslate.multiLineMerge": true,
   "commentTranslate.hover.enabled": false,
   "cSpell.words": [
+    "allfields",
     "auto_whatsapp",
     "Baileys",
     "corepack",
@@ -57,6 +60,7 @@
     "psql",
     "pwsh",
     "SaigonTrade",
+    "sess",
     "tauri",
     "whatsapp",
     "winget"

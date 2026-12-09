@@ -7,6 +7,7 @@ const navLinks = [
   { to: "/settings", label: "Connection" },
   { to: "/instances", label: "Instances & QR" },
   { to: "/messaging", label: "Send Message" },
+  { to: "/crm-deals", label: "CRM Deals" },
   { to: "/logs", label: "Logs" },
 ] as const;
 </script>

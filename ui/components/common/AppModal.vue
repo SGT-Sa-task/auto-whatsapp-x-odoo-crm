@@ -6,7 +6,7 @@ export interface Props {
   title?: string;
 }
 
-defineProps<Props>();
+const props = defineProps<Props>();
 const emit = defineEmits<{
   close: [];
 }>();

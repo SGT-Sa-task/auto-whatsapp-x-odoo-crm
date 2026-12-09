@@ -1,3 +1,4 @@
+import AutoOdooCrmDeal from "@/views/AutoOdooCrmDeal.vue";
 import ConnectionView from "@/views/ConnectionView.vue";
 import DashboardView from "@/views/DashboardView.vue";
 import InstancesView from "@/views/InstancesView.vue";
@@ -32,6 +33,11 @@ const router = createRouter({
       path: "/logs",
       name: "logs",
       component: LogsView,
+    },
+    {
+      path: "/crm-deals",
+      name: "crm-deals",
+      component: AutoOdooCrmDeal,
     },
   ],
 });

@@ -1,4 +1,11 @@
 import type {
+  CrmDeal,
+  OdooConnectionConfig,
+  OdooDealFilter,
+  OdooTestResult,
+  WaCheckResult,
+} from './crm.types';
+import type {
   ClientStatus,
   ConnectionConfig,
   ConnectInstanceResponse,
@@ -49,6 +56,33 @@ export interface GetRecentLogsArgs {
   maxLines?: number;
 }
 
+export interface OdooTestConnectionArgs {
+  config: OdooConnectionConfig;
+}
+
+export interface OdooFetchDealsArgs {
+  config: OdooConnectionConfig;
+  filter: OdooDealFilter;
+}
+
+export interface WaCheckNumberArgs {
+  instanceName: string;
+  phone: string;
+}
+
+export interface WaSendMessageArgs {
+  instanceName: string;
+  phone: string;
+  text: string;
+}
+
+export interface OdooUpdateDealArgs {
+  config: OdooConnectionConfig;
+  dealId: number;
+  note: string;
+  targetStageId?: number | null;
+}
+
 /**
  * Complete map of all `#[tauri::command]` handlers registered in `src-tauri/src/lib.rs`.
  */
@@ -67,6 +101,12 @@ export interface TauriCommandMap {
   get_recent_logs: { args: GetRecentLogsArgs; result: RecentLogs };
   open_logs_folder: { args: undefined; result: void };
   quit_app: { args: undefined; result: void };
+  // Phase 2 Rust/Odoo CRM commands
+  odoo_test_connection: { args: OdooTestConnectionArgs; result: OdooTestResult };
+  odoo_fetch_deals: { args: OdooFetchDealsArgs; result: CrmDeal[] };
+  wa_check_number: { args: WaCheckNumberArgs; result: WaCheckResult };
+  wa_send_message: { args: WaSendMessageArgs; result: GenericEvolutionResponse };
+  odoo_update_deal: { args: OdooUpdateDealArgs; result: { ok: boolean; message: string } };
 }
 
 /**

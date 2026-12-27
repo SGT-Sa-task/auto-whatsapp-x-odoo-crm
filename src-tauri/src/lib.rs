@@ -21,8 +21,9 @@ use tauri::{
 use crate::{
     commands::system::open_folder_in_os,
     core::{
-        config::load_connection_config, logger::log_shell, odoo_auth::load_odoo_auth_config,
-        paths::AppPaths,
+        config::load_connection_config, fb_sidecar::FbSidecarManager, logger::log_shell,
+        odoo_auth::load_odoo_auth_config, paths::AppPaths,
+        sgt_comment_orchestrator::SgtCommentOrchestrator,
     },
     state::{build_initial_status, format_tray_status, run_connection_check, AppState},
 };
@@ -122,9 +123,9 @@ pub fn run() {
                         let _ = open_folder_in_os(&state.paths.logs_dir);
                     }
                     "quit" => {
-                        app.state::<AppState>()
-                            .is_quitting
-                            .store(true, Ordering::SeqCst);
+                        let state = app.state::<AppState>();
+                        state.fb_sidecar.stop_all();
+                        state.is_quitting.store(true, Ordering::SeqCst);
                         app.exit(0);
                     }
                     _ => {}
@@ -144,6 +145,8 @@ pub fn run() {
                 is_quitting: Arc::new(AtomicBool::new(false)),
                 auth_session: Arc::new(Mutex::new(None)),
                 odoo_auth_config: load_odoo_auth_config()?,
+                fb_sidecar: FbSidecarManager::new(),
+                sgt_comment_orchestrator: SgtCommentOrchestrator::new(),
             });
 
             // Initial non-blocking connection check on startup
@@ -187,7 +190,38 @@ pub fn run() {
             commands::crm::wa_send_message,
             commands::auth::auth_login,
             commands::auth::auth_logout,
-            commands::auth::auth_restore_session
+            commands::auth::auth_restore_session,
+            commands::wa_crm::wa_crm_load_metadata,
+            commands::wa_crm::wa_crm_fetch_deals,
+            commands::wa_crm::wa_crm_verify_numbers,
+            commands::wa_crm::wa_crm_guard_deal,
+            commands::wa_crm::wa_crm_send_outreach,
+            commands::wa_crm::wa_crm_sync_outreach_odoo,
+            commands::fb_chrome::fb_list_profiles,
+            commands::fb_chrome::fb_create_profile,
+            commands::fb_chrome::fb_delete_profile,
+            commands::fb_chrome::fb_open_manual,
+            commands::fb_chrome::fb_run_task,
+            commands::fb_chrome::fb_resume_task,
+            commands::fb_chrome::fb_stop_task,
+            commands::fb_chrome::fb_show_window,
+            commands::fb_chrome::fb_close_browser,
+            commands::fb_share::fb_share_get_state,
+            commands::fb_share::fb_share_save_config,
+            commands::fb_share::fb_share_run_latest,
+            commands::fb_share::fb_share_clear_history,
+            commands::sgt_comment::sgt_comment_get_snapshot,
+            commands::sgt_comment::sgt_comment_list_tasks,
+            commands::sgt_comment::sgt_comment_list_pending,
+            commands::sgt_comment::sgt_comment_list_history,
+            commands::sgt_comment::sgt_comment_start_run,
+            commands::sgt_comment::sgt_comment_stop_run,
+            commands::sgt_comment::sgt_comment_resume_run,
+            commands::sgt_comment::sgt_comment_resume_pending,
+            commands::sgt_comment::sgt_comment_clear_pending,
+            commands::sgt_comment::sgt_comment_s360_status,
+            commands::sgt_comment::sgt_comment_s360_login,
+            commands::sgt_comment::sgt_comment_s360_logout
         ])
         .build(tauri::generate_context!())
         .expect("error while building Auto-WhatsApp Thin Client")

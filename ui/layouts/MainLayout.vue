@@ -7,6 +7,10 @@ const navLinks = [
   { to: "/settings", label: "Connection" },
   { to: "/instances", label: "Instances & QR" },
   { to: "/messaging", label: "Send Message" },
+  { to: "/wa-crm", label: "Auto WA CRM" },
+  { to: "/fb-chrome", label: "FB Chrome" },
+  { to: "/fb-auto-share", label: "FB Auto Share" },
+  { to: "/sgt-auto-comment", label: "Auto Comment" },
   { to: "/crm-deals", label: "CRM Deals" },
   { to: "/logs", label: "Logs" },
 ] as const;

@@ -1,5 +1,9 @@
 pub mod auth;
 pub mod config;
 pub mod crm;
+pub mod fb_chrome;
+pub mod fb_share;
 pub mod instance;
+pub mod sgt_comment;
 pub mod system;
+pub mod wa_crm;

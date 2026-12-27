@@ -16,12 +16,12 @@ pub async fn auth_login(
     password: String,
 ) -> AppResult<AuthUserInfo> {
     let cfg = state.odoo_auth_config.clone();
-    let config_dir = state.paths.config_dir.clone();
+    let temp_dir = state.paths.temp_dir.clone();
     let login_for_task = login.clone();
 
     let session = tauri::async_runtime::spawn_blocking(move || {
         let session = login_with_password(&cfg, &login_for_task, &password)?;
-        save_session(&config_dir, &session)?;
+        save_session(&temp_dir, &session)?;
 
         return Ok::<_, AppError>(session);
     })
@@ -44,14 +44,14 @@ pub async fn auth_login(
 #[tauri::command]
 pub async fn auth_restore_session(state: State<'_, AppState>) -> AppResult<Option<AuthUserInfo>> {
     let cfg = state.odoo_auth_config.clone();
-    let config_dir = state.paths.config_dir.clone();
+    let temp_dir = state.paths.temp_dir.clone();
 
     let result = tauri::async_runtime::spawn_blocking(move || -> AppResult<Option<_>> {
-        let Some(_session) = load_session(&config_dir)? else {
+        let Some(_session) = load_session(&temp_dir)? else {
             return Ok(None);
         };
         let Some((uid, name, login)) = verify_session(&cfg, &_session.session_id)? else {
-            clear_session(&config_dir)?;
+            clear_session(&temp_dir)?;
             return Ok(None);
         };
 

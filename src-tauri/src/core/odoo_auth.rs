@@ -7,20 +7,31 @@ use std::{
 use serde_json::Value;
 
 use crate::{
-    core::odoo_client::parse_odoo_url,
+    core::{odoo_client::parse_odoo_url, paths::find_workspace_root},
     error::{AppError, AppResult},
     models::auth::{OdooAuthConfig, OdooSession},
 };
 
 const SESSION_FILE_NAME: &str = "9q834hfa83293r34049198234.json";
+const S360_SESSION_FILE_NAME: &str = "s360_odoo_session.json";
+const S360_CONFIG_FILE_NAME: &str = "s360_odoo_config.json";
 
 pub fn load_odoo_auth_config() -> AppResult<OdooAuthConfig> {
-    let env_file = Path::new("E:/ProjectArchive/SaigonTrade/apps/auto-whatsapp/.env"); // TODO: nữa thay đổi sau
-    if !env_file.is_file() {
-        return Err(AppError::Io("Không tìm thấy file .env".to_string()));
+    let mut candidates = vec![PathBuf::from(".env"), PathBuf::from("../.env")];
+    if let Some(ws) = find_workspace_root(Path::new(env!("CARGO_MANIFEST_DIR"))) {
+        candidates.insert(0, ws.join(".env"));
+    }
+    if let Ok(cwd) = env::current_dir() {
+        if let Some(ws) = find_workspace_root(&cwd) {
+            candidates.insert(0, ws.join(".env"));
+        }
     }
 
-    dotenvy::from_path(env_file).ok();
+    if let Some(env_file) = candidates.into_iter().find(|p| p.is_file()) {
+        dotenvy::from_path(env_file).ok();
+    } else if env::var("ODOO_URL").is_err() {
+        return Err(AppError::Io("Không tìm thấy file .env".to_string()));
+    }
 
     let odoo_url = env::var("ODOO_URL")
         .map_err(|_| AppError::Config("Thiếu cấu hình ODOO_URL".to_string()))?;
@@ -61,11 +72,11 @@ pub fn load_session(config_dir: &Path) -> AppResult<Option<OdooSession>> {
     Ok(None)
 }
 
-pub fn save_session(config_dir: &Path, odoo_session: &OdooSession) -> AppResult<()> {
-    fs::create_dir_all(config_dir).map_err(|e| {
+pub fn save_session(temp_dir: &Path, odoo_session: &OdooSession) -> AppResult<()> {
+    fs::create_dir_all(temp_dir).map_err(|e| {
         AppError::Io(format!(
             "Lỗi không thể tạo thư mục cấu hình tại {}: {e}",
-            config_dir.display()
+            temp_dir.display()
         ))
     })?;
 
@@ -74,7 +85,7 @@ pub fn save_session(config_dir: &Path, odoo_session: &OdooSession) -> AppResult<
             "Lỗi không thể convert odoo auth session sang json: {e}"
         ))
     })?;
-    let path = session_file_path(config_dir);
+    let path = session_file_path(temp_dir);
     fs::write(&path, &json).map_err(|e| {
         AppError::Io(format!(
             "Lỗi không thể lưu file session tại {}: {e}",
@@ -95,6 +106,77 @@ pub fn clear_session(config_dir: &Path) -> AppResult<()> {
     })?;
 
     Ok(())
+}
+
+pub fn load_s360_session(config_dir: &Path) -> AppResult<Option<OdooSession>> {
+    let path = config_dir.join(S360_SESSION_FILE_NAME);
+    if !path.is_file() {
+        return Ok(None);
+    }
+    let raw = fs::read_to_string(&path).map_err(|e| {
+        AppError::Io(format!("Không đọc được session Social360 tại {}: {e}", path.display()))
+    })?;
+    let parsed: OdooSession = serde_json::from_str(&raw).map_err(|e| {
+        AppError::Config(format!("Session Social360 không đúng định dạng {}: {e}", path.display()))
+    })?;
+    Ok(Some(parsed))
+}
+
+pub fn save_s360_session(config_dir: &Path, session: &OdooSession) -> AppResult<()> {
+    fs::create_dir_all(config_dir).map_err(|e| {
+        AppError::Io(format!("Không tạo được thư mục {}: {e}", config_dir.display()))
+    })?;
+    let json = serde_json::to_string_pretty(session)
+        .map_err(|e| AppError::Config(format!("Lỗi serialize session Social360: {e}")))?;
+    let path = config_dir.join(S360_SESSION_FILE_NAME);
+    fs::write(&path, json).map_err(|e| {
+        AppError::Io(format!("Không ghi được session Social360 tại {}: {e}", path.display()))
+    })?;
+    Ok(())
+}
+
+pub fn clear_s360_session(config_dir: &Path) -> AppResult<()> {
+    let path = config_dir.join(S360_SESSION_FILE_NAME);
+    if path.is_file() {
+        fs::remove_file(&path).map_err(|e| {
+            AppError::Io(format!("Không xóa được session Social360 tại {}: {e}", path.display()))
+        })?;
+    }
+    Ok(())
+}
+
+pub fn load_s360_auth_config(config_dir: &Path) -> OdooAuthConfig {
+    let path = config_dir.join(S360_CONFIG_FILE_NAME);
+    if path.is_file() {
+        if let Ok(raw) = fs::read_to_string(&path) {
+            if let Ok(cfg) = serde_json::from_str::<OdooAuthConfig>(&raw) {
+                return cfg;
+            }
+        }
+    }
+    OdooAuthConfig {
+        url: "https://social360.sge.vn".to_string(),
+        database: "social360".to_string(),
+    }
+}
+
+pub fn save_s360_auth_config(config_dir: &Path, cfg: &OdooAuthConfig) -> AppResult<OdooAuthConfig> {
+    let normalized = OdooAuthConfig {
+        url: parse_odoo_url(&cfg.url)?,
+        database: cfg.database.trim().to_string(),
+    };
+    if normalized.database.is_empty() {
+        return Err(AppError::Validation("Database Social360 không được để trống".to_string()));
+    }
+    fs::create_dir_all(config_dir).map_err(|e| {
+        AppError::Io(format!("Không tạo được thư mục {}: {e}", config_dir.display()))
+    })?;
+    let json = serde_json::to_string_pretty(&normalized)
+        .map_err(|e| AppError::Config(format!("Lỗi serialize config Social360: {e}")))?;
+    fs::write(config_dir.join(S360_CONFIG_FILE_NAME), json).map_err(|e| {
+        AppError::Io(format!("Không ghi được config Social360: {e}"))
+    })?;
+    Ok(normalized)
 }
 // #endregion
 

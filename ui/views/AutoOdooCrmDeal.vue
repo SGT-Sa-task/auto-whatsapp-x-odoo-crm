@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import OdooAuthModel from "@/components/auth/OdooAuthModel.vue";
 import AppAlert from "@/components/common/AppAlert.vue";
-import AppButton from "@/components/common/AppButton.vue";
 import AppCard from "@/components/common/AppCard.vue";
 import CrmControlBar from "@/components/crm/CrmControlBar.vue";
 import CrmDealsTable from "@/components/crm/CrmDealsTable.vue";
@@ -161,15 +159,5 @@ function handleToggleInstance(instanceName: string): void {
       @close="isTemplateModalOpen = false"
       @save="handleSaveTemplate"
     />
-
-    <OdooAuthModel
-      :open="isAuthModalOpen"
-      @close="isAuthModalOpen = false"
-      @submit="handleLoginOdoo"
-    >
-    </OdooAuthModel>
-    <AppButton @click="isAuthModalOpen = true" class="fixed bottom-4 right-4">
-      Mở đăng nhập
-    </AppButton>
   </div>
 </template>

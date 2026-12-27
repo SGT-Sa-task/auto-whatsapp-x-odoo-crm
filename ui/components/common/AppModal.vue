@@ -4,9 +4,12 @@ import AppButton from "./AppButton.vue";
 export interface Props {
   open: boolean;
   title?: string;
+  closable?: boolean;
 }
 
-const props = defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), {
+  closable: true,
+});
 const emit = defineEmits<{
   close: [];
 }>();
@@ -30,7 +33,9 @@ const emit = defineEmits<{
           <h2 class="text-base font-bold tracking-tight text-black m-0">
             {{ title }}
           </h2>
-          <AppButton variant="ghost" @click="emit('close')">Close</AppButton>
+          <AppButton v-if="closable" variant="ghost" @click="emit('close')"
+            >Đóng</AppButton
+          >
         </div>
         <div>
           <slot />

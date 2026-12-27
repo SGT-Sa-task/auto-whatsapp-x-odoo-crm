@@ -18,6 +18,7 @@ pub struct AppPaths {
     pub config_dir: PathBuf,
     pub logs_dir: PathBuf,
     pub temp_dir: PathBuf,
+    pub chrome_profiles_dir: PathBuf,
 }
 
 impl AppPaths {
@@ -60,6 +61,7 @@ impl AppPaths {
             config_dir,
             logs_dir: app_local.join("logs"),
             temp_dir: app_local.join("temp"),
+            chrome_profiles_dir: app_local.join("chrome_profiles"),
         }
     }
 
@@ -76,12 +78,18 @@ impl AppPaths {
             config_dir: os_paths.config_dir,
             logs_dir: workspace_root.join("logs"),
             temp_dir: os_paths.temp_dir,
+            chrome_profiles_dir: os_paths.chrome_profiles_dir,
         }
     }
 
-    /// Creates config, logs, and temp directories if missing.
+    /// Creates config, logs, temp, and chrome_profiles directories if missing.
     pub fn ensure_dirs(&self) -> AppResult<()> {
-        for dir in [&self.config_dir, &self.logs_dir, &self.temp_dir] {
+        for dir in [
+            &self.config_dir,
+            &self.logs_dir,
+            &self.temp_dir,
+            &self.chrome_profiles_dir,
+        ] {
             fs::create_dir_all(dir).map_err(|e| {
                 AppError::Io(format!("Failed to create directory {}: {e}", dir.display()))
             })?;

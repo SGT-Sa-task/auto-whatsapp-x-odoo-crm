@@ -5,7 +5,10 @@ use tauri::{menu::MenuItem, AppHandle, Emitter, Manager};
 use tauri_plugin_store::StoreExt;
 
 use crate::{
-    core::{client::test_connection as probe_connection, logger::log_shell, paths::AppPaths},
+    core::{
+        client::test_connection as probe_connection, fb_sidecar::FbSidecarManager,
+        logger::log_shell, paths::AppPaths, sgt_comment_orchestrator::SgtCommentOrchestrator,
+    },
     error::{AppError, AppResult},
     models::{
         auth::{OdooAuthConfig, OdooSession},
@@ -22,6 +25,8 @@ pub struct AppState {
     pub is_quitting: Arc<AtomicBool>,
     pub odoo_auth_config: OdooAuthConfig,
     pub auth_session: Arc<Mutex<Option<OdooSession>>>,
+    pub fb_sidecar: FbSidecarManager,
+    pub sgt_comment_orchestrator: SgtCommentOrchestrator,
 }
 
 impl AppState {

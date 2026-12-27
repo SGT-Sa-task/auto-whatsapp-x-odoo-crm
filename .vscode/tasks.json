@@ -215,6 +215,44 @@
         "panel": "shared"
       },
       "problemMatcher": "$rustc"
+    },
+    {
+      "label": "Vite: Dev Server (Background)",
+      "type": "shell",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "npm.cmd run dev"
+      ],
+      "isBackground": true,
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "silent",
+        "panel": "dedicated",
+        "clear": false
+      },
+      "problemMatcher": {
+        "owner": "vite",
+        "pattern": {
+          "regexp": "^$"
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "VITE\\s+v",
+          "endsPattern": "localhost:1420"
+        }
+      }
+    },
+    {
+      "label": "Debug: Check Env + Start Vite",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "Env: Check Dev Environment",
+        "Vite: Dev Server (Background)"
+      ],
+      "problemMatcher": []
     }
   ]
 }

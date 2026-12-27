@@ -51,11 +51,15 @@
     "auto_whatsapp",
     "Baileys",
     "corepack",
+    "devscrapper",
     "dotenv",
     "electron",
     "evolution",
+    "fanpage",
+    "hrefs",
     "nvm4w",
     "pgdata",
+    "posinset",
     "postmaster",
     "psql",
     "pwsh",
@@ -81,5 +85,8 @@
   "commentTranslate.source": "Google",
   "editor.codeActionsOnSave": {
     "source.organizeImports": "explicit"
-  }
+  },
+  "lldb.verboseLogging": false,
+  "lldb.evaluateForHovers": false,
+  "lldb.library": "C:\\Users\\ACER\\.antigravity-ide\\extensions\\vadimcn.vscode-lldb-1.12.3\\lldb\\bin\\liblldb.dll"
 }

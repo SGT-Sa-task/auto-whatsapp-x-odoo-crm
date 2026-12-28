@@ -24,7 +24,7 @@ export async function authLoginCmd(
   if (!isTauriRuntime()) {
     return mockCommands.authLogin(payload);
   }
-  return invokeCommand("auth_login", payload);
+  return invokeCommand("auth_login", { payload });
 }
 
 export async function authLogoutCmd(): Promise<void> {

@@ -7,9 +7,10 @@ use chrono::Utc;
 
 use crate::{
     error::{AppError, AppResult},
-    models::fb_chrome::{CreateFbProfileInput, FbProfile},
+    models::chrome_playwright::{ChromeProfile, CreateChromeProfileInput},
 };
 
+// Preserved filename for backward compatibility with existing saved Chrome profiles.
 const PROFILES_FILE: &str = "fb_profiles.json";
 
 fn profiles_file_path(config_dir: &Path) -> PathBuf {
@@ -31,19 +32,19 @@ fn slugify_name(name: &str) -> String {
     }
     let trimmed = slug.trim_matches('-').to_string();
     if trimmed.is_empty() {
-        "fb-profile".to_string()
+        "chrome-profile".to_string()
     } else {
         trimmed.chars().take(24).collect()
     }
 }
 
-pub fn load_profiles(config_dir: &Path) -> AppResult<Vec<FbProfile>> {
+pub fn load_profiles(config_dir: &Path) -> AppResult<Vec<ChromeProfile>> {
     let path = profiles_file_path(config_dir);
     if !path.is_file() {
         return Ok(Vec::new());
     }
     let raw = fs::read_to_string(&path)?;
-    let mut profiles: Vec<FbProfile> = serde_json::from_str(&raw)?;
+    let mut profiles: Vec<ChromeProfile> = serde_json::from_str(&raw)?;
     let today = today_utc_date();
     for p in &mut profiles {
         if p.last_run_date.as_deref() != Some(&today) {
@@ -54,7 +55,7 @@ pub fn load_profiles(config_dir: &Path) -> AppResult<Vec<FbProfile>> {
     Ok(profiles)
 }
 
-pub fn save_profiles(config_dir: &Path, profiles: &[FbProfile]) -> AppResult<()> {
+pub fn save_profiles(config_dir: &Path, profiles: &[ChromeProfile]) -> AppResult<()> {
     fs::create_dir_all(config_dir)?;
     let path = profiles_file_path(config_dir);
     let json = serde_json::to_string_pretty(profiles)?;
@@ -65,8 +66,8 @@ pub fn save_profiles(config_dir: &Path, profiles: &[FbProfile]) -> AppResult<()>
 pub fn create_profile(
     config_dir: &Path,
     chrome_profiles_dir: &Path,
-    input: CreateFbProfileInput,
-) -> AppResult<FbProfile> {
+    input: CreateChromeProfileInput,
+) -> AppResult<ChromeProfile> {
     let name = input.name.trim();
     if name.is_empty() {
         return Err(AppError::Validation("Profile name cannot be empty".to_string()));
@@ -77,7 +78,7 @@ pub fn create_profile(
     let profile_dir = chrome_profiles_dir.join(&id);
     fs::create_dir_all(&profile_dir)?;
 
-    let profile = FbProfile {
+    let profile = ChromeProfile {
         id,
         name: name.to_string(),
         user_data_dir: profile_dir.display().to_string(),
@@ -110,7 +111,7 @@ pub fn delete_profile(config_dir: &Path, profile_id: &str) -> AppResult<()> {
     Ok(())
 }
 
-pub fn get_profile(config_dir: &Path, profile_id: &str) -> AppResult<FbProfile> {
+pub fn get_profile(config_dir: &Path, profile_id: &str) -> AppResult<ChromeProfile> {
     let profiles = load_profiles(config_dir)?;
     profiles
         .into_iter()
@@ -118,7 +119,7 @@ pub fn get_profile(config_dir: &Path, profile_id: &str) -> AppResult<FbProfile> 
         .ok_or_else(|| AppError::Validation(format!("Profile not found: {profile_id}")))
 }
 
-pub fn check_daily_quota(profile: &FbProfile) -> AppResult<()> {
+pub fn check_daily_quota(profile: &ChromeProfile) -> AppResult<()> {
     let today = today_utc_date();
     let used = if profile.last_run_date.as_deref() == Some(&today) {
         profile.actions_today
@@ -165,8 +166,8 @@ mod tests {
         let created = create_profile(
             &cfg,
             &chrome_dir,
-            CreateFbProfileInput {
-                name: "FB Account 1".to_string(),
+            CreateChromeProfileInput {
+                name: "Chrome Account 1".to_string(),
                 notes: "Test".to_string(),
                 daily_limit: Some(2),
             },

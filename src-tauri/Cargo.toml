@@ -1,12 +1,12 @@
 [package]
-name = "auto-whatsapp"
+name = "auto-crm-lead-deal"
 version = "0.1.0"
-description = "Auto-WhatsApp Desktop Thin Client (Tauri v2 + Evolution API HTTP/HTTPS)"
+description = "Auto CRM Lead Deal Desktop (Tauri v2 + Chrome Playwright)"
 authors = ["SaigonTrade Siro Software Team"]
 edition = "2021"
 
 [lib]
-name = "auto_whatsapp_lib"
+name = "auto_crm_lead_deal_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

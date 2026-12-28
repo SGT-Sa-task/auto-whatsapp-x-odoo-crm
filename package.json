@@ -1,9 +1,9 @@
 {
-  "name": "auto-whatsapp-desktop",
+  "name": "auto-crm-lead-deal",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Auto-WhatsApp Desktop Thin Client (Tauri v2 + Docker/Caddy Evolution API)",
+  "description": "Auto CRM Lead Deal Desktop (Tauri v2 + Chrome Playwright)",
   "scripts": {
     "tauri": "tauri",
     "dev": "vite",

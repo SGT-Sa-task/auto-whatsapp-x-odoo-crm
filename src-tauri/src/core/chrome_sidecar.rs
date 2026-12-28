@@ -11,10 +11,11 @@ use serde_json::Value;
 use tauri::{AppHandle, Emitter};
 
 use crate::{
-    core::{fb_profile_store, logger::log_shell, paths::AppPaths},
+    core::{chrome_profile_store, logger::log_shell, paths::AppPaths},
     error::{AppError, AppResult},
     models::{
-        fb_chrome::{FbChromeEvent, FbProfile, FbTaskConfig},
+        auto_crm_deal::WaSendTextResult,
+        chrome_playwright::{ChromePlaywrightEvent, ChromeProfile, ChromeTaskConfig},
         fb_share::SidecarShareResult,
         sgt_comment::SidecarCommentResult,
     },
@@ -118,11 +119,11 @@ impl ProfileWorker {
 }
 
 #[derive(Default, Clone)]
-pub struct FbSidecarManager {
+pub struct ChromeSidecarManager {
     workers: Arc<Mutex<HashMap<String, ProfileWorker>>>,
 }
 
-impl FbSidecarManager {
+impl ChromeSidecarManager {
     pub fn new() -> Self {
         Self::default()
     }
@@ -151,7 +152,7 @@ impl FbSidecarManager {
         &self,
         app: &AppHandle,
         paths: &AppPaths,
-        profile: &FbProfile,
+        profile: &ChromeProfile,
         url: Option<String>,
     ) -> AppResult<()> {
         let job_id = format!("manual-{}", Utc::now().timestamp_millis());
@@ -178,10 +179,10 @@ impl FbSidecarManager {
         &self,
         app: &AppHandle,
         paths: &AppPaths,
-        profile: &FbProfile,
-        task: &FbTaskConfig,
+        profile: &ChromeProfile,
+        task: &ChromeTaskConfig,
     ) -> AppResult<()> {
-        fb_profile_store::check_daily_quota(profile)?;
+        chrome_profile_store::check_daily_quota(profile)?;
         let job_id = format!("task-{}", Utc::now().timestamp_millis());
         let payload = serde_json::json!({
             "id": job_id,
@@ -308,7 +309,7 @@ impl FbSidecarManager {
     pub fn run_sgt_comment_blocking<FLog, FPause>(
         &self,
         paths: &AppPaths,
-        profile: &FbProfile,
+        profile: &ChromeProfile,
         post_url: &str,
         post_id: &str,
         content: &str,
@@ -408,7 +409,7 @@ impl FbSidecarManager {
     pub fn run_fb_share_latest_blocking<FLog, FPause>(
         &self,
         paths: &AppPaths,
-        profile: &FbProfile,
+        profile: &ChromeProfile,
         fanpage_url: &str,
         min_delay_ms: u64,
         max_delay_ms: u64,
@@ -500,6 +501,91 @@ impl FbSidecarManager {
                     liked: false,
                     shared: false,
                     audience_public_verified: false,
+                    error: Some(msg),
+                    error_code: Some("sidecar_error".to_string()),
+                })
+            }
+        }
+    }
+
+    pub fn run_wa_send_text_blocking<FLog>(
+        &self,
+        paths: &AppPaths,
+        profile: &ChromeProfile,
+        phone: &str,
+        text: &str,
+        mut on_log: FLog,
+    ) -> AppResult<WaSendTextResult>
+    where
+        FLog: FnMut(&str, &str),
+    {
+        let job_id = format!("wa-send-{}", Utc::now().timestamp_millis());
+        let payload = serde_json::json!({
+            "id": job_id,
+            "cmd": "wa_send_text",
+            "userDataDir": profile.user_data_dir,
+            "input": {
+                "phone": phone,
+                "text": text,
+            }
+        });
+
+        let (tx, rx) = mpsc::channel::<JobEvent>();
+        self.ensure_worker_and_enqueue(
+            None,
+            paths,
+            &profile.id,
+            QueuedJob {
+                id: job_id,
+                payload,
+                record_actions_on_complete: false,
+            },
+            Some(tx),
+        )?;
+
+        let mut final_val: Option<Value> = None;
+        while let Ok(ev) = rx.recv() {
+            match ev {
+                JobEvent::Log(level, msg) => on_log(&level, &msg),
+                JobEvent::Paused(reason) => on_log("WARN", &format!("Tạm dừng: {reason}")),
+                JobEvent::Done(val) => {
+                    final_val = Some(val);
+                    break;
+                }
+            }
+        }
+
+        let val = final_val.ok_or_else(|| {
+            AppError::State("Phiên Chrome đóng trước khi trả kết quả".to_string())
+        })?;
+
+        let ev_type = val.get("type").and_then(Value::as_str).unwrap_or("error");
+        match ev_type {
+            "wa_send_text_result" => Ok(WaSendTextResult {
+                status: val
+                    .get("status")
+                    .and_then(Value::as_str)
+                    .unwrap_or("error")
+                    .to_string(),
+                normalized_phone: val
+                    .get("normalizedPhone")
+                    .and_then(Value::as_str)
+                    .map(String::from),
+                error: val.get("error").and_then(Value::as_str).map(String::from),
+                error_code: val
+                    .get("errorCode")
+                    .and_then(Value::as_str)
+                    .map(String::from),
+            }),
+            _ => {
+                let msg = val
+                    .get("message")
+                    .and_then(Value::as_str)
+                    .unwrap_or("Sidecar error")
+                    .to_string();
+                Ok(WaSendTextResult {
+                    status: "error".to_string(),
+                    normalized_phone: None,
                     error: Some(msg),
                     error_code: Some("sidecar_error".to_string()),
                 })
@@ -619,7 +705,7 @@ impl FbSidecarManager {
                                         tx.send(JobEvent::Log(level.to_string(), msg.to_string()));
                                 }
                             }
-                            log_shell(&worker.logs_dir, level, &format!("[fb:{pid}] {msg}"));
+                            log_shell(&worker.logs_dir, level, &format!("[chrome:{pid}] {msg}"));
                             if let Some(ref app_h) = worker.app {
                                 emit_event(app_h, &pid, "log", level, msg, None, None, None);
                             }
@@ -672,7 +758,11 @@ impl FbSidecarManager {
                                 );
                             }
                         }
-                        "completed" | "sgt_comment_result" | "fb_share_latest_result" | "error" => {
+                        "completed"
+                        | "sgt_comment_result"
+                        | "fb_share_latest_result"
+                        | "wa_send_text_result"
+                        | "error" => {
                             let target_id =
                                 ev_id.clone().or_else(|| worker.state.active_job_id.clone());
                             if let Some(ref tid) = target_id {
@@ -683,7 +773,7 @@ impl FbSidecarManager {
                                         .map(|n| n as u32)
                                     {
                                         if count > 0 {
-                                            let _ = fb_profile_store::record_actions(
+                                            let _ = chrome_profile_store::record_actions(
                                                 &worker.config_dir,
                                                 &pid,
                                                 count,
@@ -777,7 +867,7 @@ impl FbSidecarManager {
     }
 }
 
-impl Drop for FbSidecarManager {
+impl Drop for ChromeSidecarManager {
     fn drop(&mut self) {
         self.stop_all();
     }
@@ -793,7 +883,7 @@ fn emit_event(
     reason: Option<String>,
     actions_executed: Option<u32>,
 ) {
-    let event = FbChromeEvent {
+    let event = ChromePlaywrightEvent {
         profile_id: profile_id.to_string(),
         event_type: event_type.to_string(),
         level: level.to_string(),
@@ -803,7 +893,7 @@ fn emit_event(
         actions_executed,
         timestamp: Utc::now().to_rfc3339(),
     };
-    let _ = app.emit("fb-chrome://event", event);
+    let _ = app.emit("chrome-playwright://event", event);
 }
 
 fn resolve_sidecar_entry(paths: &AppPaths) -> AppResult<(PathBuf, bool)> {

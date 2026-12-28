@@ -7,10 +7,31 @@ use std::{
 use serde_json::Value;
 
 use crate::{
-    core::{odoo_client::parse_odoo_url, paths::find_workspace_root},
+    core::paths::find_workspace_root,
     error::{AppError, AppResult},
     models::auth::{OdooAuthConfig, OdooSession},
 };
+
+pub fn parse_odoo_url(raw: &str) -> AppResult<String> {
+    let trimmed = raw.trim().trim_end_matches('/');
+    if !trimmed.starts_with("https://") {
+        return Err(AppError::Validation(
+            "Odoo URL bắt buộc sử dụng https:// (không gửi thông tin đăng nhập qua http://)"
+                .to_string(),
+        ));
+    }
+    let after_scheme = &trimmed["https://".len()..];
+    if after_scheme.is_empty() {
+        return Err(AppError::Validation("Odoo URL không hợp lệ".to_string()));
+    }
+    let host_part = after_scheme.split('/').next().unwrap_or("");
+    if host_part.contains('@') {
+        return Err(AppError::Validation(
+            "Odoo URL không được chứa username:password".to_string(),
+        ));
+    }
+    Ok(trimmed.to_string())
+}
 
 const SESSION_FILE_NAME: &str = "9q834hfa83293r34049198234.json";
 const S360_SESSION_FILE_NAME: &str = "s360_odoo_session.json";

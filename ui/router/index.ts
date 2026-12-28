@@ -1,13 +1,9 @@
-import AutoOdooCrmDeal from "@/views/AutoOdooCrmDeal.vue";
-import ConnectionView from "@/views/ConnectionView.vue";
+import AutoCrmLeadDealView from "@/views/AutoCrmLeadDealView.vue";
+import ChromeProfilesView from "@/views/ChromeProfilesView.vue";
 import DashboardView from "@/views/DashboardView.vue";
 import FbAutoShareView from "@/views/FbAutoShareView.vue";
-import FbChromeView from "@/views/FbChromeView.vue";
-import InstancesView from "@/views/InstancesView.vue";
 import LogsView from "@/views/LogsView.vue";
-import MessagingView from "@/views/MessagingView.vue";
 import SgtAutoCommentView from "@/views/SgtAutoCommentView.vue";
-import WaCrmWorkspaceView from "@/views/WaCrmWorkspaceView.vue";
 import { createRouter, createWebHashHistory } from "vue-router";
 
 const router = createRouter({
@@ -19,39 +15,14 @@ const router = createRouter({
       component: DashboardView,
     },
     {
-      path: "/settings",
-      name: "settings",
-      component: ConnectionView,
+      path: "/auto-crm-lead-deal",
+      name: "auto-crm-lead-deal",
+      component: AutoCrmLeadDealView,
     },
     {
-      path: "/instances",
-      name: "instances",
-      component: InstancesView,
-    },
-    {
-      path: "/messaging",
-      name: "messaging",
-      component: MessagingView,
-    },
-    {
-      path: "/logs",
-      name: "logs",
-      component: LogsView,
-    },
-    {
-      path: "/crm-deals",
-      name: "crm-deals",
-      component: AutoOdooCrmDeal,
-    },
-    {
-      path: "/wa-crm",
-      name: "wa-crm",
-      component: WaCrmWorkspaceView,
-    },
-    {
-      path: "/fb-chrome",
-      name: "fb-chrome",
-      component: FbChromeView,
+      path: "/chrome-profiles",
+      name: "chrome-profiles",
+      component: ChromeProfilesView,
     },
     {
       path: "/fb-auto-share",
@@ -62,6 +33,11 @@ const router = createRouter({
       path: "/sgt-auto-comment",
       name: "sgt-auto-comment",
       component: SgtAutoCommentView,
+    },
+    {
+      path: "/logs",
+      name: "logs",
+      component: LogsView,
     },
   ],
 });

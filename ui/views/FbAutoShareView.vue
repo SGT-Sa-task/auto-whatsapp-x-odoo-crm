@@ -5,18 +5,18 @@ import AppButton from "@/components/common/AppButton.vue";
 import AppCard from "@/components/common/AppCard.vue";
 import { useTauriEvent } from "@/composables/useTauriEvent";
 import {
-  fbListProfiles,
-  fbResumeTask,
+  chromeListProfiles,
+  chromeResumeTask,
+  chromeStopTask,
   fbShareClearHistory,
   fbShareGetState,
   fbShareRunLatest,
   fbShareSaveConfig,
-  fbStopTask,
 } from "@/services/commands";
-import type { FbProfile } from "@/types/fb-chrome.types";
+import type { ChromeProfile } from "@/types/chrome-profiles.types";
 import type { FbShareEvent, FbShareHistoryItem } from "@/types/fb-share.types";
 
-const profiles = ref<FbProfile[]>([]);
+const profiles = ref<ChromeProfile[]>([]);
 const fanpageUrl = ref("");
 const profileId = ref("");
 const history = ref<FbShareHistoryItem[]>([]);
@@ -67,7 +67,7 @@ async function loadInitial() {
   statusMessage.value = null;
   try {
     const [profileList, shareState] = await Promise.all([
-      fbListProfiles(),
+      chromeListProfiles(),
       fbShareGetState(),
     ]);
     profiles.value = profileList;
@@ -140,7 +140,7 @@ async function handleRunLatest() {
 async function handleResume() {
   if (!profileId.value) return;
   try {
-    await fbResumeTask(profileId.value);
+    await chromeResumeTask(profileId.value);
     isPaused.value = false;
   } catch (err) {
     statusVariant.value = "error";
@@ -151,7 +151,7 @@ async function handleResume() {
 async function handleStop() {
   if (!profileId.value) return;
   try {
-    await fbStopTask(profileId.value);
+    await chromeStopTask(profileId.value);
     isPaused.value = false;
   } catch (err) {
     statusVariant.value = "error";
@@ -207,7 +207,7 @@ onMounted(() => {
               <option value="" disabled>
                 {{
                   profiles.length === 0
-                    ? "Chưa có profile (tạo ở tab FB Chrome)"
+                    ? "Chưa có profile (tạo ở tab Chrome Profiles)"
                     : "-- Chọn profile --"
                 }}
               </option>

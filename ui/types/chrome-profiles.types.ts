@@ -1,6 +1,10 @@
-export type FbProfileStatus = "idle" | "running" | "paused_for_human" | "error";
+export type ChromeProfileStatus =
+  | "idle"
+  | "running"
+  | "paused_for_human"
+  | "error";
 
-export interface FbProfile {
+export interface ChromeProfile {
   id: string;
   name: string;
   userDataDir: string;
@@ -8,32 +12,32 @@ export interface FbProfile {
   dailyLimit: number;
   actionsToday: number;
   lastRunDate: string | null;
-  status: FbProfileStatus | string;
+  status: ChromeProfileStatus | string;
   createdAt: string;
 }
 
-export interface CreateFbProfileInput {
+export interface CreateChromeProfileInput {
   name: string;
   notes: string;
   dailyLimit?: number;
 }
 
-export type FbTaskAction =
+export type ChromeTaskAction =
   | "check_session"
   | "like_post"
   | "comment_post"
   | "create_post"
   | "group_action";
 
-export interface FbTaskConfig {
-  action: FbTaskAction;
+export interface ChromeTaskConfig {
+  action: ChromeTaskAction;
   targetUrl?: string;
   content?: string;
   minDelayMs?: number;
   maxDelayMs?: number;
 }
 
-export interface FbChromeEvent {
+export interface ChromePlaywrightEvent {
   profileId: string;
   eventType: string;
   level: string;

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue";
-import { useFbChromeStore } from "@/stores/fb-chrome.store";
+import { useChromeProfilesStore } from "@/stores/chrome-profiles.store";
 import { useSgtCommentStore } from "@/stores/sgt-comment.store";
 
 const commentStore = useSgtCommentStore();
-const fbStore = useFbChromeStore();
+const fbStore = useChromeProfilesStore();
 
 const selectedProfileId = ref("");
 const targetCount = ref(5);

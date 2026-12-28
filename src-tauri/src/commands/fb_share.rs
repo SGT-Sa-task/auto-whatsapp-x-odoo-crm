@@ -2,7 +2,7 @@ use chrono::Utc;
 use tauri::{AppHandle, Emitter, State};
 
 use crate::{
-    core::{fb_profile_store, fb_share_store, logger::log_shell},
+    core::{chrome_profile_store, fb_share_store, logger::log_shell},
     error::AppResult,
     models::fb_share::{
         FbShareConfig, FbShareEvent, FbShareHistoryItem, FbShareRunOutcome, FbShareStoreData,
@@ -59,11 +59,11 @@ pub async fn fb_share_run_latest(
     let store = fb_share_store::load_store(&state.paths.config_dir)?;
     let fanpage_url = fb_share_store::validate_fanpage_url(&store.config.fanpage_url)?;
     let profile_id = store.config.profile_id.trim().to_string();
-    let profile = fb_profile_store::get_profile(&state.paths.config_dir, &profile_id)?;
+    let profile = chrome_profile_store::get_profile(&state.paths.config_dir, &profile_id)?;
     let previous_history = store.history;
 
     let paths = state.paths.clone();
-    let sidecar = state.fb_sidecar.clone();
+    let sidecar = state.chrome_sidecar.clone();
     let app_clone = app.clone();
     let logs_dir = state.paths.logs_dir.clone();
     let config_dir = state.paths.config_dir.clone();
@@ -137,7 +137,7 @@ pub async fn fb_share_run_latest(
             actions_count += 1;
         }
         if actions_count > 0 {
-            let _ = fb_profile_store::record_actions(&config_dir, &profile.id, actions_count);
+            let _ = chrome_profile_store::record_actions(&config_dir, &profile.id, actions_count);
         }
 
         let item = FbShareHistoryItem {

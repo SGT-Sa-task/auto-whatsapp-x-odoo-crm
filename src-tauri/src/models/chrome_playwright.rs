@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct FbProfile {
+pub struct ChromeProfile {
     pub id: String,
     pub name: String,
     pub user_data_dir: String,
@@ -16,7 +16,7 @@ pub struct FbProfile {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct CreateFbProfileInput {
+pub struct CreateChromeProfileInput {
     pub name: String,
     #[serde(default)]
     pub notes: String,
@@ -25,7 +25,7 @@ pub struct CreateFbProfileInput {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct FbTaskConfig {
+pub struct ChromeTaskConfig {
     pub action: String,
     #[serde(default)]
     pub target_url: Option<String>,
@@ -37,7 +37,7 @@ pub struct FbTaskConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct FbChromeEvent {
+pub struct ChromePlaywrightEvent {
     pub profile_id: String,
     pub event_type: String,
     pub level: String,

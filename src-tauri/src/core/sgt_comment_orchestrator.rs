@@ -12,7 +12,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::{
     core::{
-        fb_profile_store,
+        chrome_profile_store,
         odoo_auth::{load_s360_auth_config, load_s360_session},
         sgt_comment_odoo, sgt_comment_store,
     },
@@ -77,7 +77,7 @@ impl SgtCommentOrchestrator {
         });
         if let Some(pid) = profile_id {
             let state = app.state::<AppState>();
-            let _ = state.fb_sidecar.stop_profile(app, &pid);
+            let _ = state.chrome_sidecar.stop_profile(app, &pid);
         }
         Ok(())
     }
@@ -91,7 +91,7 @@ impl SgtCommentOrchestrator {
         }
         if let Some(pid) = snap.profile_id {
             let state = app.state::<AppState>();
-            state.fb_sidecar.resume_profile(app, &pid)?;
+            state.chrome_sidecar.resume_profile(app, &pid)?;
         }
         self.update_snapshot(app, |s| {
             s.state = RunState::Running;
@@ -301,7 +301,7 @@ fn execute_run_loop(app: &AppHandle, run_id: String, options: SgtCommentRunOptio
         }
     };
 
-    let profile = match fb_profile_store::get_profile(&config_dir, &options.profile_id) {
+    let profile = match chrome_profile_store::get_profile(&config_dir, &options.profile_id) {
         Ok(p) => p,
         Err(err) => {
             SgtCommentOrchestrator::emit_log(app, "ERROR", &err.to_string(), None);
@@ -512,7 +512,7 @@ fn execute_run_loop(app: &AppHandle, run_id: String, options: SgtCommentRunOptio
 
         let mut task_rerolls = 0u32;
         let outcome = loop {
-            let res = state.fb_sidecar.run_sgt_comment_blocking(
+            let res = state.chrome_sidecar.run_sgt_comment_blocking(
                 &state.paths,
                 &profile,
                 &task.post_url,

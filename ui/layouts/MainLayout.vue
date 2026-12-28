@@ -4,14 +4,10 @@ import TopBar from "@/components/window/TopBar.vue";
 
 const navLinks = [
   { to: "/", label: "Overview" },
-  { to: "/settings", label: "Connection" },
-  { to: "/instances", label: "Instances & QR" },
-  { to: "/messaging", label: "Send Message" },
-  { to: "/wa-crm", label: "Auto WA CRM" },
-  { to: "/fb-chrome", label: "FB Chrome" },
+  { to: "/auto-crm-lead-deal", label: "Auto CRM Lead Deal" },
+  { to: "/chrome-profiles", label: "Chrome Profiles" },
   { to: "/fb-auto-share", label: "FB Auto Share" },
   { to: "/sgt-auto-comment", label: "Auto Comment" },
-  { to: "/crm-deals", label: "CRM Deals" },
   { to: "/logs", label: "Logs" },
 ] as const;
 </script>

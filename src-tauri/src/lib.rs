@@ -4,6 +4,7 @@ mod error;
 mod models;
 mod my_services;
 mod state;
+
 use std::{
     io::{Error, ErrorKind},
     sync::{
@@ -21,11 +22,11 @@ use tauri::{
 use crate::{
     commands::system::open_folder_in_os,
     core::{
-        config::load_connection_config, fb_sidecar::FbSidecarManager, logger::log_shell,
+        chrome_sidecar::ChromeSidecarManager, logger::log_shell,
         odoo_auth::load_odoo_auth_config, paths::AppPaths,
         sgt_comment_orchestrator::SgtCommentOrchestrator,
     },
-    state::{build_initial_status, format_tray_status, run_connection_check, AppState},
+    state::AppState,
 };
 
 fn show_or_focus_main(app: &AppHandle) {
@@ -46,7 +47,7 @@ fn toggle_main_window(app: &AppHandle) {
     }
 }
 
-/// Entrypoint for the Auto-WhatsApp Tauri v2 Thin Client.
+/// Entrypoint for the Auto CRM Lead Deal Tauri v2 Desktop app.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -60,27 +61,20 @@ pub fn run() {
                 .ensure_dirs()
                 .map_err(|e| Error::new(ErrorKind::Other, e))?;
 
-            let env_path = paths.workspace_env_path();
-            let config = load_connection_config(&paths.config_dir, env_path.as_deref())
-                .map_err(|e| Error::new(ErrorKind::Other, e))?;
-            let initial_status = build_initial_status(&paths, &config);
-
             log_shell(
                 &paths.logs_dir,
                 "INFO",
                 &format!(
-                    "Auto-WhatsApp Thin Client started (dev_mode={}, target={})",
-                    paths.dev_mode, config.server_url
+                    "Auto CRM Lead Deal started (dev_mode={})",
+                    paths.dev_mode
                 ),
             );
 
-            let status_item =
-                MenuItemBuilder::with_id("status", format_tray_status(&initial_status))
-                    .enabled(false)
-                    .build(app)?;
+            let status_item = MenuItemBuilder::with_id("status", "Status: Ready")
+                .enabled(false)
+                .build(app)?;
             let show_item =
                 MenuItemBuilder::with_id("show_hide", "Show / Hide Window").build(app)?;
-            let check_item = MenuItemBuilder::with_id("test_conn", "Test Connection").build(app)?;
             let logs_item = MenuItemBuilder::with_id("open_logs", "Open Logs Folder").build(app)?;
             let quit_item = MenuItemBuilder::with_id("quit", "Quit").build(app)?;
 
@@ -92,7 +86,6 @@ pub fn run() {
                     &status_item,
                     &sep1,
                     &show_item,
-                    &check_item,
                     &logs_item,
                     &sep2,
                     &quit_item,
@@ -104,27 +97,20 @@ pub fn run() {
                 .cloned()
                 .ok_or_else(|| Error::new(ErrorKind::NotFound, "Missing app icon"))?;
 
-            // let odoo_auth_config: OdooAuthConfig = load_odoo_auth_config()?;
             TrayIconBuilder::new()
                 .icon(icon)
-                .tooltip("Auto-WhatsApp Thin Client")
+                .tooltip("Auto CRM Lead Deal")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "show_hide" => toggle_main_window(app),
-                    "test_conn" => {
-                        let handle = app.clone();
-                        std::thread::spawn(move || {
-                            let _ = run_connection_check(&handle);
-                        });
-                    }
                     "open_logs" => {
                         let state = app.state::<AppState>();
                         let _ = open_folder_in_os(&state.paths.logs_dir);
                     }
                     "quit" => {
                         let state = app.state::<AppState>();
-                        state.fb_sidecar.stop_all();
+                        state.chrome_sidecar.stop_all();
                         state.is_quitting.store(true, Ordering::SeqCst);
                         app.exit(0);
                     }
@@ -139,20 +125,11 @@ pub fn run() {
 
             app.manage(AppState {
                 paths,
-                config: Arc::new(Mutex::new(config)),
-                status: Arc::new(Mutex::new(initial_status)),
-                status_item: Arc::new(Mutex::new(Some(status_item))),
                 is_quitting: Arc::new(AtomicBool::new(false)),
                 auth_session: Arc::new(Mutex::new(None)),
                 odoo_auth_config: load_odoo_auth_config()?,
-                fb_sidecar: FbSidecarManager::new(),
+                chrome_sidecar: ChromeSidecarManager::new(),
                 sgt_comment_orchestrator: SgtCommentOrchestrator::new(),
-            });
-
-            // Initial non-blocking connection check on startup
-            let app_handle = app.handle().clone();
-            std::thread::spawn(move || {
-                let _ = run_connection_check(&app_handle);
             });
 
             my_services::start_test_emitter(app.handle().clone());
@@ -169,43 +146,23 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            commands::config::get_client_status,
-            commands::config::get_connection_config,
-            commands::config::save_connection_config,
-            commands::config::test_connection,
-            commands::instance::list_instances,
-            commands::instance::create_instance,
-            commands::instance::connect_instance,
-            commands::instance::get_instance_status,
-            commands::instance::logout_instance,
-            commands::instance::delete_instance,
-            commands::instance::send_test_message,
             commands::system::get_recent_logs,
             commands::system::open_logs_folder,
             commands::system::quit_app,
-            commands::crm::odoo_test_connection,
-            commands::crm::odoo_fetch_deals,
-            commands::crm::odoo_update_deal,
-            commands::crm::wa_check_number,
-            commands::crm::wa_send_message,
             commands::auth::auth_login,
             commands::auth::auth_logout,
             commands::auth::auth_restore_session,
-            commands::wa_crm::wa_crm_load_metadata,
-            commands::wa_crm::wa_crm_fetch_deals,
-            commands::wa_crm::wa_crm_verify_numbers,
-            commands::wa_crm::wa_crm_guard_deal,
-            commands::wa_crm::wa_crm_send_outreach,
-            commands::wa_crm::wa_crm_sync_outreach_odoo,
-            commands::fb_chrome::fb_list_profiles,
-            commands::fb_chrome::fb_create_profile,
-            commands::fb_chrome::fb_delete_profile,
-            commands::fb_chrome::fb_open_manual,
-            commands::fb_chrome::fb_run_task,
-            commands::fb_chrome::fb_resume_task,
-            commands::fb_chrome::fb_stop_task,
-            commands::fb_chrome::fb_show_window,
-            commands::fb_chrome::fb_close_browser,
+            commands::auto_crm_deal::auto_crm_wa_open_login,
+            commands::auto_crm_deal::auto_crm_wa_send_text,
+            commands::chrome_playwright::chrome_list_profiles,
+            commands::chrome_playwright::chrome_create_profile,
+            commands::chrome_playwright::chrome_delete_profile,
+            commands::chrome_playwright::chrome_open_manual,
+            commands::chrome_playwright::chrome_run_task,
+            commands::chrome_playwright::chrome_resume_task,
+            commands::chrome_playwright::chrome_stop_task,
+            commands::chrome_playwright::chrome_show_window,
+            commands::chrome_playwright::chrome_close_browser,
             commands::fb_share::fb_share_get_state,
             commands::fb_share::fb_share_save_config,
             commands::fb_share::fb_share_run_latest,
@@ -224,7 +181,7 @@ pub fn run() {
             commands::sgt_comment::sgt_comment_s360_logout
         ])
         .build(tauri::generate_context!())
-        .expect("error while building Auto-WhatsApp Thin Client")
+        .expect("error while building Auto CRM Lead Deal")
         .run(|app, event| {
             if let RunEvent::ExitRequested { api, .. } = event {
                 let state = app.state::<AppState>();

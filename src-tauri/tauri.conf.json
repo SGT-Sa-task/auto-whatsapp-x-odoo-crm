@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "AutoWhatsApp",
+  "productName": "Auto CRM Lead Deal",
   "version": "0.1.0",
-  "identifier": "com.saigontrade.autowhatsapp",
+  "identifier": "com.saigontrade.autocrmleaddeal",
   "build": {
     "beforeDevCommand": "npm run dev",
     "beforeBuildCommand": "npm run build",
@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Auto-WhatsApp Desktop",
+        "title": "Auto CRM Lead Deal",
         "width": 1080,
         "height": 780,
         "minWidth": 820,

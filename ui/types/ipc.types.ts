@@ -1,34 +1,18 @@
+import type { WaSendTextRequest, WaSendTextResult } from "./auto-crm-deal.types";
 import type {
-  CrmDeal,
-  OdooConnectionConfig,
-  OdooDealFilter,
-  OdooTestResult,
-  WaCheckResult,
-} from "./crm.types";
-import type {
-  ClientStatus,
-  ConnectInstanceResponse,
-  ConnectionConfig,
-  CreateInstanceResponse,
-  GenericEvolutionResponse,
-  HealthCheckResult,
-  InstanceStateResponse,
-  ListInstancesResponse,
-  RecentLogs,
-} from "./models";
-import { AuthUserInfo, OdooLoginPayload } from "./odoo.types";
-import type {
-  CreateFbProfileInput,
-  FbChromeEvent,
-  FbProfile,
-  FbTaskConfig,
-} from "./fb-chrome.types";
+  ChromePlaywrightEvent,
+  ChromeProfile,
+  ChromeTaskConfig,
+  CreateChromeProfileInput,
+} from "./chrome-profiles.types";
 import type {
   FbShareConfig,
   FbShareEvent,
   FbShareRunOutcome,
   FbShareStoreData,
 } from "./fb-share.types";
+import type { RecentLogs } from "./models";
+import type { AuthUserInfo, OdooLoginPayload } from "./odoo.types";
 import type {
   PendingCommentTask,
   RunHistoryEntry,
@@ -38,18 +22,6 @@ import type {
   SgtCommentRunOptions,
   SgtCommentTask,
 } from "./sgt-comment.types";
-import type {
-  WaCheckerConfig,
-  WaCrmDealFilter,
-  WaCrmLead,
-  WaCrmMetadata,
-  WaGuardDealResult,
-  WaSendOutreachRequest,
-  WaSendOutreachResult,
-  WaSyncOdooRequest,
-  WaSyncOdooResult,
-  WaVerifyItem,
-} from "./wa-crm.types";
 
 /**
  * Standardized error type serialized from `src-tauri/src/error.rs::AppError`.
@@ -67,143 +39,70 @@ export type AppError =
 
 export type AppErrorKind = AppError["kind"];
 
-export interface SaveConnectionConfigArgs {
-  config: ConnectionConfig;
-}
-
-export interface CreateInstanceArgs {
-  instanceName: string;
-  qrcode?: boolean;
-}
-
-export interface InstanceNameArgs {
-  instanceName: string;
-}
-
-export interface SendTestMessageArgs {
-  instanceName: string;
-  number: string;
-  text: string;
-}
-
 export interface GetRecentLogsArgs {
   maxLines?: number;
 }
 
-export interface OdooTestConnectionArgs {
-  config: OdooConnectionConfig;
-}
-
-export interface OdooFetchDealsArgs {
-  config: OdooConnectionConfig;
-  filter: OdooDealFilter;
-}
-
-export interface WaCheckNumberArgs {
-  instanceName: string;
-  phone: string;
-}
-
-export interface WaSendMessageArgs {
-  instanceName: string;
-  phone: string;
-  text: string;
-}
-
-export interface OdooUpdateDealArgs {
-  config: OdooConnectionConfig;
-  dealId: number;
-  note: string;
-  targetStageId?: number | null;
-}
-
 /**
- * Complete map of all `#[tauri::command]` handlers registered in `src-tauri/src/lib.rs`.
+ * Complete typed contract of all Tauri commands exposed by `src-tauri/src/lib.rs`.
  */
 export interface TauriCommandMap {
-  get_client_status: { args: undefined; result: ClientStatus };
-  get_connection_config: { args: undefined; result: ConnectionConfig };
-  save_connection_config: {
-    args: SaveConnectionConfigArgs;
-    result: ConnectionConfig;
+  get_recent_logs: {
+    args: GetRecentLogsArgs | undefined;
+    result: RecentLogs;
   };
-  test_connection: { args: undefined; result: HealthCheckResult };
-  list_instances: { args: undefined; result: ListInstancesResponse };
-  create_instance: { args: CreateInstanceArgs; result: CreateInstanceResponse };
-  connect_instance: { args: InstanceNameArgs; result: ConnectInstanceResponse };
-  get_instance_status: {
-    args: InstanceNameArgs;
-    result: InstanceStateResponse;
+  open_logs_folder: {
+    args: undefined;
+    result: void;
   };
-  logout_instance: { args: InstanceNameArgs; result: GenericEvolutionResponse };
-  delete_instance: { args: InstanceNameArgs; result: GenericEvolutionResponse };
-  send_test_message: {
-    args: SendTestMessageArgs;
-    result: GenericEvolutionResponse;
-  };
-  get_recent_logs: { args: GetRecentLogsArgs; result: RecentLogs };
-  open_logs_folder: { args: undefined; result: void };
-  quit_app: { args: undefined; result: void };
-  // Phase 2 Rust/Odoo CRM commands
-  odoo_test_connection: {
-    args: OdooTestConnectionArgs;
-    result: OdooTestResult;
-  };
-  odoo_fetch_deals: { args: OdooFetchDealsArgs; result: CrmDeal[] };
-  wa_check_number: { args: WaCheckNumberArgs; result: WaCheckResult };
-  wa_send_message: {
-    args: WaSendMessageArgs;
-    result: GenericEvolutionResponse;
-  };
-  odoo_update_deal: {
-    args: OdooUpdateDealArgs;
-    result: { ok: boolean; message: string };
-  };
-
-  // Odoo commands
-  auth_restore_session: { args: undefined; result: AuthUserInfo | null };
-  auth_login: { args: OdooLoginPayload; result: AuthUserInfo };
-  auth_logout: {
+  quit_app: {
     args: undefined;
     result: void;
   };
 
-  // Auto WhatsApp CRM (Odoo Web Session) commands - Phase 1, 2 & 3
-  wa_crm_load_metadata: { args: undefined; result: WaCrmMetadata };
-  wa_crm_fetch_deals: {
-    args: { filter: WaCrmDealFilter };
-    result: WaCrmLead[];
+  // Odoo Auth commands
+  auth_login: {
+    args: { payload: OdooLoginPayload };
+    result: AuthUserInfo;
   };
-  wa_crm_verify_numbers: {
-    args: { numbers: string[]; config: WaCheckerConfig };
-    result: WaVerifyItem[];
+  auth_logout: {
+    args: undefined;
+    result: void;
   };
-  wa_crm_guard_deal: {
-    args: {
-      dealId: number;
-      allowedStageIds: number[];
-      onlyMyDeals: boolean;
-    };
-    result: WaGuardDealResult;
-  };
-  wa_crm_send_outreach: {
-    args: { request: WaSendOutreachRequest };
-    result: WaSendOutreachResult;
-  };
-  wa_crm_sync_outreach_odoo: {
-    args: { request: WaSyncOdooRequest };
-    result: WaSyncOdooResult;
+  auth_restore_session: {
+    args: undefined;
+    result: AuthUserInfo | null;
   };
 
-  // Chrome & Facebook Automation commands
-  fb_list_profiles: { args: undefined; result: FbProfile[] };
-  fb_create_profile: { args: { input: CreateFbProfileInput }; result: FbProfile };
-  fb_delete_profile: { args: { profileId: string }; result: void };
-  fb_open_manual: { args: { profileId: string; url: string | null }; result: void };
-  fb_run_task: { args: { profileId: string; task: FbTaskConfig }; result: void };
-  fb_resume_task: { args: { profileId: string }; result: void };
-  fb_stop_task: { args: { profileId: string }; result: void };
-  fb_show_window: { args: { profileId: string }; result: void };
+  // Auto CRM Lead Deal commands (WhatsApp Web via Chrome Playwright)
+  auto_crm_wa_open_login: {
+    args: { profileId: string };
+    result: void;
+  };
+  auto_crm_wa_send_text: {
+    args: { request: WaSendTextRequest };
+    result: WaSendTextResult;
+  };
+
+  // Shared Chrome Playwright profile commands
+  chrome_list_profiles: { args: undefined; result: ChromeProfile[] };
+  chrome_create_profile: {
+    args: { input: CreateChromeProfileInput };
+    result: ChromeProfile;
+  };
+  chrome_delete_profile: { args: { profileId: string }; result: void };
+  chrome_open_manual: {
+    args: { profileId: string; url: string | null };
+    result: void;
+  };
+  chrome_run_task: {
+    args: { profileId: string; task: ChromeTaskConfig };
+    result: void;
+  };
+  chrome_resume_task: { args: { profileId: string }; result: void };
+  chrome_stop_task: { args: { profileId: string }; result: void };
+  chrome_show_window: { args: { profileId: string }; result: void };
+  chrome_close_browser: { args: { profileId: string }; result: void };
 
   // FB Auto Share commands
   fb_share_get_state: { args: undefined; result: FbShareStoreData };
@@ -239,9 +138,8 @@ export interface TauriCommandMap {
  * Map of backend-to-frontend Tauri events emitted by `src-tauri/src/`.
  */
 export interface TauriEventMap {
-  "client-status": ClientStatus;
   "test-event": string;
-  "fb-chrome://event": FbChromeEvent;
+  "chrome-playwright://event": ChromePlaywrightEvent;
   "fb-share:event": FbShareEvent;
   "sgt-comment://event": SgtCommentEvent;
 }

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
-import { useFbChromeStore } from "@/stores/fb-chrome.store";
-import type { FbTaskAction } from "@/types/fb-chrome.types";
+import { useChromeProfilesStore } from "@/stores/chrome-profiles.store";
+import type { ChromeTaskAction } from "@/types/chrome-profiles.types";
 
-const store = useFbChromeStore();
+const store = useChromeProfilesStore();
 
 const newProfile = reactive({
   name: "",
@@ -12,7 +12,7 @@ const newProfile = reactive({
 });
 
 const taskForm = reactive<{
-  action: FbTaskAction;
+  action: ChromeTaskAction;
   targetUrl: string;
   content: string;
   minDelayMs: number;
@@ -119,7 +119,7 @@ async function handleStop(profileId: string) {
       <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-black">
         <div>
           <span class="font-mono text-xs uppercase text-neutral-600">
-            [FB CHROME AUTOMATION]
+            [CHROME PLAYWRIGHT PROFILES]
           </span>
           <h1 class="text-lg font-bold tracking-tight text-black">
             Quản Lý Chrome Profiles &amp; Tác Vụ Facebook

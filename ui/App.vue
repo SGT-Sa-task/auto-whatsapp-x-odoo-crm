@@ -11,13 +11,6 @@ import { useOdooAuthStore } from "./stores/odoo-auth.store";
 const workspaceStore = useWorkspaceStore();
 const authOdooStore = useOdooAuthStore();
 
-useTauriEvent("client-status", (payload) => {
-  workspaceStore.applyStatus(payload);
-  if (payload.connected && payload.authenticated) {
-    void workspaceStore.refreshInstances();
-  }
-});
-
 useTauriEvent("test-event", (payload) => {
   console.log(payload);
 });
@@ -40,12 +33,6 @@ function handleContextMenu(event: MouseEvent): void {
 
 onMounted(async () => {
   document.addEventListener("contextmenu", handleContextMenu);
-  const status = await workspaceStore.refreshStatus();
-  // if (status?.connected && status.authenticated) {
-  //   await workspaceStore.refreshInstances();
-  // }
-  if (authOdooStore.authStatus === "authenticated")
-    await workspaceStore.refreshInstances();
   await useOdooAuth().restoreSession();
 });
 
@@ -72,6 +59,7 @@ onUnmounted(() => {
     <RouterView />
   </MainLayout>
 </template>
+
 <style scoped>
 .loading-dots::after {
   content: ".";

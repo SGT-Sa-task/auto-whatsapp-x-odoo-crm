@@ -12,6 +12,7 @@ import {
   executeFbShareLatest,
   type FbShareLatestInput,
 } from "./fb/share_latest.js";
+import { executeWaSendText, type WaSendTextInput } from "./wa/send_text.js";
 import { humanDelay } from "./humanize.js";
 
 export type SidecarCommand =
@@ -41,6 +42,13 @@ export type SidecarCommand =
       cmd: "fb_share_latest";
       userDataDir: string;
       input: FbShareLatestInput;
+      executablePath?: string;
+    }
+  | {
+      id?: string;
+      cmd: "wa_send_text";
+      userDataDir: string;
+      input: WaSendTextInput;
       executablePath?: string;
     }
   | { id?: string; cmd: "show_window" }
@@ -383,6 +391,29 @@ async function handleFbShareLatest(
   });
 }
 
+async function handleWaSendText(
+  cmd: Extract<SidecarCommand, { cmd: "wa_send_text" }>,
+): Promise<void> {
+  stopRequested = false;
+  const { page } = await ensureBrowser(cmd.userDataDir, {
+    executablePath: cmd.executablePath,
+    offscreen: false,
+  });
+
+  const outcome = await executeWaSendText(
+    page,
+    cmd.input,
+    (level, message) => log(level, message),
+    () => stopRequested || browserClosedFlag,
+  );
+
+  emit({
+    type: "wa_send_text_result",
+    id: cmd.id || null,
+    ...outcome,
+  });
+}
+
 function enqueueWork(cmd: SidecarCommand, fn: () => Promise<void>): void {
   workChain = workChain.then(async () => {
     try {
@@ -417,6 +448,8 @@ async function processCommand(line: string): Promise<void> {
     enqueueWork(cmd, () => handleSgtCommentRun(cmd));
   } else if (cmd.cmd === "fb_share_latest") {
     enqueueWork(cmd, () => handleFbShareLatest(cmd));
+  } else if (cmd.cmd === "wa_send_text") {
+    enqueueWork(cmd, () => handleWaSendText(cmd));
   } else if (cmd.cmd === "show_window") {
     if (activeContext && activePage && !activePage.isClosed()) {
       await moveWindowToFront(activeContext, activePage);

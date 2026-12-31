@@ -4,8 +4,9 @@ use serde::{Deserialize, Serialize};
 
 pub const SGT_COMMENT_SCHEMA_VERSION: u32 = 1;
 pub const MAX_RUN_HISTORY_ENTRIES: usize = 500;
-pub const MAX_RUN_HISTORY_DAYS: i64 = 30;
+pub const MAX_RUN_HISTORY_DAYS: i64 = 15;
 
+/// Trạng thái vòng đời của một phiên chạy tự động comment.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum RunState {
@@ -16,6 +17,7 @@ pub enum RunState {
     Stopping,
 }
 
+/// Ảnh chụp (snapshot) tiến độ hiện tại của phiên chạy auto comment để hiển thị lên UI.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct RunSnapshot {
     pub state: RunState,
@@ -27,6 +29,7 @@ pub struct RunSnapshot {
     pub pause_reason: Option<String>,
 }
 
+/// Giai đoạn xử lý dở dang của một task comment để hỗ trợ đồng bộ/khôi phục khi gián đoạn.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum PendingStage {
@@ -35,6 +38,7 @@ pub enum PendingStage {
     SgtDone,
 }
 
+/// Thông tin một task comment đang xử lý dở dang (chưa hoàn tất toàn bộ quy trình đăng và đồng bộ).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PendingCommentTask {
     pub task_id: i64,
@@ -49,12 +53,14 @@ pub struct PendingCommentTask {
     pub updated_at: String,
 }
 
+/// Trạng thái lưu trữ cục bộ theo từng phạm vi tài khoản (URL SGT + username).
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct ScopedCommentState {
     pub pending: BTreeMap<String, PendingCommentTask>,
     pub content_cursors: BTreeMap<String, i64>,
 }
 
+/// Cấu trúc file JSON lưu toàn bộ trạng thái auto comment cục bộ theo phiên bản schema.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SgtCommentStateFile {
     pub schema_version: u32,
@@ -70,6 +76,7 @@ impl Default for SgtCommentStateFile {
     }
 }
 
+/// Kết quả thực thi của một task đơn lẻ trong một phiên chạy auto comment.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RunTaskResult {
     pub task_id: i64,
@@ -81,6 +88,7 @@ pub struct RunTaskResult {
     pub timestamp: String,
 }
 
+/// Bản ghi lịch sử tổng hợp của một phiên chạy auto comment (số lượng thành công, lỗi, bỏ qua, reroll và chi tiết từng task).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RunHistoryEntry {
     pub run_id: String,
@@ -95,6 +103,7 @@ pub struct RunHistoryEntry {
     pub results: Vec<RunTaskResult>,
 }
 
+/// Cấu trúc file JSON lưu danh sách lịch sử các phiên chạy auto comment.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SgtCommentHistoryFile {
     pub schema_version: u32,
@@ -110,6 +119,7 @@ impl Default for SgtCommentHistoryFile {
     }
 }
 
+/// Thông tin tệp media đính kèm (ảnh/video) của một nội dung comment lấy từ Social360.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SgtCommentMedia {
     pub id: i64,
@@ -119,6 +129,7 @@ pub struct SgtCommentMedia {
     pub mime_type: Option<String>,
 }
 
+/// Nội dung comment (văn bản và danh sách media đính kèm) dùng để đăng lên Facebook.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SgtCommentContent {
     pub id: i64,
@@ -127,6 +138,7 @@ pub struct SgtCommentContent {
     pub media: Vec<SgtCommentMedia>,
 }
 
+/// Thông tin một task comment được lấy từ hệ thống SGT (liên kết bài viết, trạng thái hoàn thành và số lần reroll).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SgtCommentTask {
     pub id: i64,
@@ -143,6 +155,7 @@ pub struct SgtCommentTask {
     pub create_date: Option<String>,
 }
 
+/// Cấu hình kết nối tới máy chủ Social360 (URL và tên database).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct S360AuthConfig {
     pub url: String,
@@ -158,6 +171,7 @@ impl Default for S360AuthConfig {
     }
 }
 
+/// Tham số đầu vào khi khởi chạy một phiên auto comment từ UI.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SgtCommentRunOptions {
     pub profile_id: String,
@@ -166,6 +180,7 @@ pub struct SgtCommentRunOptions {
     pub delay_max_ms: Option<u64>,
 }
 
+/// Kết quả trả về từ Chrome Playwright sidecar sau khi thực hiện thao tác comment trên bài viết.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SidecarCommentResult {
     pub status: String, // "posted" | "not_posted" | "uncertain" | "paused_for_human" | "error"
@@ -175,6 +190,7 @@ pub struct SidecarCommentResult {
     pub rerollable: bool,
 }
 
+/// Sự kiện thời gian thực do backend phát lên frontend để cập nhật UI (snapshot, log, dữ liệu thay đổi).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum SgtCommentEvent {

@@ -66,8 +66,7 @@ async function clickSendOrPressEnter(page: Page): Promise<boolean> {
   }
   const compose = page.locator(WA_SELECTORS.composeBox).first();
   if (await compose.isVisible().catch(() => false)) {
-    await compose.focus();
-    await page.keyboard.press("Enter");
+    await compose.press("Enter");
     return true;
   }
   return false;

@@ -66,6 +66,13 @@ export async function fbShareRunLatest(): Promise<FbShareRunOutcome> {
   return invokeCommand("fb_share_run_latest");
 }
 
+export async function fbShareStop(profileId: string): Promise<void> {
+  if (!isTauriRuntime()) {
+    return;
+  }
+  return invokeCommand("fb_share_stop", { profileId });
+}
+
 export async function fbShareClearHistory(): Promise<void> {
   if (!isTauriRuntime()) {
     mockStore.history = [];

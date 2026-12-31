@@ -1,7 +1,7 @@
 use tauri::{AppHandle, State};
 
 use crate::{
-    core::{chrome_profile_store, logger::log_shell},
+    core::{chrome_profile_store, chrome_sidecar::TaskLane, logger::log_shell},
     error::{AppError, AppResult},
     models::auto_crm_deal::{WaSendTextRequest, WaSendTextResult},
     state::AppState,
@@ -23,10 +23,11 @@ pub fn auto_crm_wa_open_login(
     }
 
     let profile = chrome_profile_store::get_profile(&state.paths.config_dir, clean_profile_id)?;
-    state.chrome_sidecar.start_manual_session(
+    state.chrome_sidecar.start_manual_session_on_lane(
         &app,
         &state.paths,
         &profile,
+        TaskLane::CrmLead,
         Some(WHATSAPP_WEB_URL.to_string()),
     )
 }
@@ -61,15 +62,9 @@ pub async fn auto_crm_wa_send_text(
     let logs_dir = state.paths.logs_dir.clone();
 
     let result = tauri::async_runtime::spawn_blocking(move || {
-        sidecar.run_wa_send_text_blocking(
-            &paths,
-            &profile,
-            &phone,
-            &text,
-            move |level, msg| {
-                log_shell(&logs_dir, level, &format!("[auto-crm-lead-deal] {msg}"));
-            },
-        )
+        sidecar.run_wa_send_text_blocking(&paths, &profile, &phone, &text, move |level, msg| {
+            log_shell(&logs_dir, level, &format!("[auto-crm-lead-deal] {msg}"));
+        })
     })
     .await
     .map_err(|e| AppError::Other(format!("Lỗi tác vụ gửi WhatsApp: {e}")))??;

@@ -166,6 +166,7 @@ pub fn run() {
             commands::fb_share::fb_share_get_state,
             commands::fb_share::fb_share_save_config,
             commands::fb_share::fb_share_run_latest,
+            commands::fb_share::fb_share_stop,
             commands::fb_share::fb_share_clear_history,
             commands::sgt_comment::sgt_comment_get_snapshot,
             commands::sgt_comment::sgt_comment_list_tasks,

@@ -35,6 +35,8 @@ export async function launchProfileBrowser(
     "--no-default-browser-check",
     "--disable-backgrounding-occluded-windows",
     "--disable-renderer-backgrounding",
+    "--disable-background-timer-throttling",
+    "--disable-ipc-flooding-protection",
     "--window-size=960,720",
     `--window-position=${windowPosition}`,
   ];

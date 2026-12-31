@@ -2,7 +2,7 @@ use chrono::Utc;
 use tauri::{AppHandle, Emitter, State};
 
 use crate::{
-    core::{chrome_profile_store, fb_share_store, logger::log_shell},
+    core::{chrome_profile_store, chrome_sidecar::TaskLane, fb_share_store, logger::log_shell},
     error::AppResult,
     models::fb_share::{
         FbShareConfig, FbShareEvent, FbShareHistoryItem, FbShareRunOutcome, FbShareStoreData,
@@ -52,6 +52,21 @@ pub fn fb_share_clear_history(state: State<'_, AppState>) -> AppResult<()> {
 }
 
 #[tauri::command]
+pub fn fb_share_stop(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    profile_id: String,
+) -> AppResult<()> {
+    state.chrome_sidecar.request_fb_share_cancel();
+    if state.chrome_sidecar.is_facebook_batch_owner("fb_share") {
+        let _ = state
+            .chrome_sidecar
+            .stop_lane(&app, &profile_id, TaskLane::Facebook);
+    }
+    Ok(())
+}
+
+#[tauri::command]
 pub async fn fb_share_run_latest(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -68,16 +83,57 @@ pub async fn fb_share_run_latest(
     let logs_dir = state.paths.logs_dir.clone();
     let config_dir = state.paths.config_dir.clone();
 
+    sidecar.reset_fb_share_cancel();
+
+    let start_msg = format!("Bắt đầu mở Fanpage: {fanpage_url} (profile={})", profile.id);
+    log_shell(&logs_dir, "INFO", &format!("[fb-share] {start_msg}"));
     emit_share_event(
         &app,
         &profile.id,
         "started",
         "INFO",
-        &format!("Bắt đầu mở Fanpage: {fanpage_url}"),
+        &start_msg,
         None,
     );
 
     tauri::async_runtime::spawn_blocking(move || {
+        let _fb_batch_guard = match sidecar.acquire_facebook_batch(
+            "fb_share",
+            "FB Auto Share",
+            || sidecar.is_fb_share_cancelled(),
+            |holder| {
+                let msg = format!("Đang xếp hàng đợi tác vụ Facebook '{holder}' hoàn tất...");
+                log_shell(&logs_dir, "INFO", &format!("[fb-share] {msg}"));
+                emit_share_event(&app_clone, &profile.id, "waiting_queue", "INFO", &msg, None);
+            },
+        ) {
+            Some(g) => g,
+            None => {
+                let msg = "Đã hủy khi đang chờ hàng đợi Facebook.".to_string();
+                log_shell(&logs_dir, "WARN", &format!("[fb-share] {msg}"));
+                emit_share_event(&app_clone, &profile.id, "completed", "WARN", &msg, None);
+                return Ok(FbShareRunOutcome {
+                    item: FbShareHistoryItem {
+                        id: format!("share-{}", Utc::now().timestamp_millis()),
+                        fanpage_url,
+                        profile_id: profile.id.clone(),
+                        post_key: None,
+                        post_url: None,
+                        shared_post_url: None,
+                        is_duplicate: false,
+                        liked: false,
+                        shared: false,
+                        audience_public_verified: false,
+                        status: "stopped".to_string(),
+                        error: Some(msg),
+                        error_code: Some("stopped".to_string()),
+                        ran_at: Utc::now().to_rfc3339(),
+                    },
+                    duplicate_warning: None,
+                });
+            }
+        };
+
         let profile_id_for_log = profile.id.clone();
         let app_for_log = app_clone.clone();
         let logs_dir_for_log = logs_dir.clone();
@@ -85,7 +141,7 @@ pub async fn fb_share_run_latest(
         let profile_id_for_pause = profile.id.clone();
         let app_for_pause = app_clone.clone();
 
-        let result = sidecar.run_fb_share_latest_blocking(
+        let result = match sidecar.run_fb_share_latest_blocking(
             &paths,
             &profile,
             &fanpage_url,
@@ -105,7 +161,25 @@ pub async fn fb_share_run_latest(
                     None,
                 );
             },
-        )?;
+        ) {
+            Ok(res) => res,
+            Err(err) => {
+                log_shell(
+                    &logs_dir,
+                    "ERROR",
+                    &format!("[fb-share] run_fb_share_latest_blocking failed: {err}"),
+                );
+                emit_share_event(
+                    &app_clone,
+                    &profile.id,
+                    "completed",
+                    "ERROR",
+                    &err.to_string(),
+                    None,
+                );
+                return Err(err);
+            }
+        };
 
         let is_duplicate = fb_share_store::is_duplicate_post(
             &previous_history,
@@ -167,6 +241,7 @@ pub async fn fb_share_run_latest(
                 .unwrap_or_else(|| "Không thể hoàn tất chia sẻ bài viết.".to_string())
         };
         let done_level = if item.status == "success" { "INFO" } else { "ERROR" };
+        log_shell(&logs_dir, done_level, &format!("[fb-share] {done_msg}"));
         emit_share_event(
             &app_clone,
             &profile.id,

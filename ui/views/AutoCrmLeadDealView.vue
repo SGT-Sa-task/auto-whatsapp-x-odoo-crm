@@ -1,29 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted } from "vue";
 import AppAlert from "@/components/common/AppAlert.vue";
 import AppButton from "@/components/common/AppButton.vue";
 import AppCard from "@/components/common/AppCard.vue";
-import {
-  autoCrmWaOpenLogin,
-  autoCrmWaSendText,
-} from "@/services/commands/auto-crm-deal.commands";
 import { useAutoCrmDealStore } from "@/stores/auto-crm-deal.store";
 import { useChromeProfilesStore } from "@/stores/chrome-profiles.store";
 
 const dealStore = useAutoCrmDealStore();
 const chromeStore = useChromeProfilesStore();
-
-const isOpeningLogin = ref(false);
-const isSending = ref(false);
-const errorMessage = ref<string | null>(null);
-const successMessage = ref<string | null>(null);
-
-const selectedDeal = computed(
-  () =>
-    dealStore.deals.find((d) => d.id === dealStore.selectedDealId) ??
-    dealStore.deals[0] ??
-    null,
-);
 
 const selectedProfile = computed(
   () =>
@@ -44,97 +28,18 @@ function statusBadgeClass(status: string): string {
   }
 }
 
-function formatError(err: unknown): string {
-  if (typeof err === "object" && err !== null && "message" in err) {
-    return String((err as { message: unknown }).message);
-  }
-  return String(err);
-}
-
 async function handleOpenWaLogin(): Promise<void> {
-  errorMessage.value = null;
-  successMessage.value = null;
-  if (!selectedProfile.value) {
-    errorMessage.value =
-      "Chưa có Chrome Profile. Hãy tạo profile ở tab Chrome Profiles trước.";
-    return;
-  }
-
-  isOpeningLogin.value = true;
-  try {
-    await autoCrmWaOpenLogin(selectedProfile.value.id);
-    const msg = `Đã mở WhatsApp Web bằng profile "${selectedProfile.value.name}". Hãy quét QR nếu chưa đăng nhập.`;
-    successMessage.value = msg;
-    dealStore.addLog("INFO", msg);
-  } catch (err) {
-    const msg = formatError(err);
-    errorMessage.value = msg;
-    dealStore.addLog("ERROR", `Mở WhatsApp Web thất bại: ${msg}`);
-  } finally {
-    isOpeningLogin.value = false;
-  }
+  await dealStore.openWaLogin(
+    selectedProfile.value?.id ?? "",
+    selectedProfile.value?.name ?? "",
+  );
 }
 
 async function handleSendWa(): Promise<void> {
-  errorMessage.value = null;
-  successMessage.value = null;
-
-  const deal = selectedDeal.value;
-  if (!deal) {
-    errorMessage.value = "Chưa có deal nào được chọn.";
-    return;
-  }
-  if (!selectedProfile.value) {
-    errorMessage.value =
-      "Chưa có Chrome Profile. Hãy tạo profile ở tab Chrome Profiles trước.";
-    return;
-  }
-  const text = dealStore.messageText.trim();
-  if (!text) {
-    errorMessage.value = "Nội dung tin nhắn không được để trống.";
-    return;
-  }
-
-  isSending.value = true;
-  deal.waStatus = "sending";
-  deal.lastError = null;
-  dealStore.addLog(
-    "INFO",
-    `Đang gửi WhatsApp tới ${deal.phone} (profile: ${selectedProfile.value.name})...`,
+  await dealStore.sendWaToSelectedDeal(
+    selectedProfile.value?.id ?? "",
+    selectedProfile.value?.name ?? "",
   );
-
-  try {
-    const res = await autoCrmWaSendText({
-      profileId: selectedProfile.value.id,
-      phone: deal.phone,
-      text,
-    });
-
-    deal.lastNormalizedPhone = res.normalizedPhone;
-    if (res.status === "sent") {
-      deal.waStatus = "sent";
-      deal.lastSentAt = new Date().toLocaleTimeString();
-      const msg = `Đã gửi thành công tới ${res.normalizedPhone ?? deal.phone}.`;
-      successMessage.value = msg;
-      dealStore.addLog("INFO", msg);
-    } else {
-      deal.waStatus = "error";
-      deal.lastError = res.error ?? res.errorCode ?? "Gửi thất bại";
-      errorMessage.value = deal.lastError;
-      dealStore.addLog(
-        "ERROR",
-        `[${res.errorCode ?? "error"}] ${deal.lastError}`,
-      );
-    }
-  } catch (err) {
-    const msg = formatError(err);
-    deal.waStatus = "error";
-    deal.lastError = msg;
-    errorMessage.value = msg;
-    dealStore.addLog("ERROR", msg);
-  } finally {
-    isSending.value = false;
-  }
 }
 
 onMounted(async () => {
@@ -172,10 +77,14 @@ onMounted(async () => {
       </AppButton>
     </div>
 
-    <AppAlert v-if="errorMessage" :message="errorMessage" variant="error" />
     <AppAlert
-      v-if="successMessage"
-      :message="successMessage"
+      v-if="dealStore.errorMessage"
+      :message="dealStore.errorMessage"
+      variant="error"
+    />
+    <AppAlert
+      v-if="dealStore.successMessage"
+      :message="dealStore.successMessage"
       variant="success"
     />
 
@@ -213,7 +122,7 @@ onMounted(async () => {
           </AppButton>
           <AppButton
             variant="primary"
-            :loading="isOpeningLogin"
+            :loading="dealStore.isOpeningLogin"
             :disabled="!selectedProfile"
             @click="handleOpenWaLogin()"
           >
@@ -222,9 +131,14 @@ onMounted(async () => {
         </div>
       </div>
 
+      <p class="mt-3 text-xs text-neutral-600 m-0">
+        Hỗ trợ chạy song song trên tab riêng cùng lúc với các tác vụ Facebook
+        (Auto Comment / FB Auto Share).
+      </p>
+
       <p
         v-if="chromeStore.profiles.length === 0"
-        class="mt-3 text-xs text-neutral-600 m-0"
+        class="mt-2 text-xs text-neutral-600 m-0"
       >
         Chưa có profile nào. Vào tab
         <RouterLink
@@ -309,12 +223,14 @@ onMounted(async () => {
     <AppCard title="3. Soạn tin nhắn text thuần & Gửi WhatsApp">
       <div class="flex flex-col gap-4">
         <div
-          v-if="selectedDeal"
+          v-if="dealStore.selectedDeal"
           class="font-mono text-xs text-neutral-600 uppercase"
         >
           Đích gửi:
-          <strong class="text-black">{{ selectedDeal.partnerName }}</strong>
-          ({{ selectedDeal.phone }})
+          <strong class="text-black">{{
+            dealStore.selectedDeal.partnerName
+          }}</strong>
+          ({{ dealStore.selectedDeal.phone }})
         </div>
 
         <label
@@ -332,8 +248,8 @@ onMounted(async () => {
         <div class="flex justify-end">
           <AppButton
             variant="primary"
-            :loading="isSending"
-            :disabled="!selectedDeal || !selectedProfile"
+            :loading="dealStore.isSending"
+            :disabled="!dealStore.selectedDeal || !selectedProfile"
             @click="handleSendWa()"
           >
             Gửi WhatsApp

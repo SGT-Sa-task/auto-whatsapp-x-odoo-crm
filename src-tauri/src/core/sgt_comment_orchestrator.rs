@@ -13,6 +13,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::{
     core::{
         chrome_profile_store,
+        chrome_sidecar::TaskLane,
         odoo_auth::{load_s360_auth_config, load_s360_session},
         sgt_comment_odoo, sgt_comment_store,
     },
@@ -77,7 +78,11 @@ impl SgtCommentOrchestrator {
         });
         if let Some(pid) = profile_id {
             let state = app.state::<AppState>();
-            let _ = state.chrome_sidecar.stop_profile(app, &pid);
+            if state.chrome_sidecar.is_facebook_batch_owner("sgt_comment") {
+                let _ = state
+                    .chrome_sidecar
+                    .stop_lane(app, &pid, TaskLane::Facebook);
+            }
         }
         Ok(())
     }
@@ -91,7 +96,9 @@ impl SgtCommentOrchestrator {
         }
         if let Some(pid) = snap.profile_id {
             let state = app.state::<AppState>();
-            state.chrome_sidecar.resume_profile(app, &pid)?;
+            state
+                .chrome_sidecar
+                .resume_lane(app, &pid, TaskLane::Facebook)?;
         }
         self.update_snapshot(app, |s| {
             s.state = RunState::Running;
@@ -313,6 +320,36 @@ fn execute_run_loop(app: &AppHandle, run_id: String, options: SgtCommentRunOptio
         }
     };
 
+    let _fb_batch_guard = match state.chrome_sidecar.acquire_facebook_batch(
+        "sgt_comment",
+        "SGT Auto Comment",
+        || orch.stop_flag.load(Ordering::SeqCst),
+        |holder| {
+            SgtCommentOrchestrator::emit_log(
+                app,
+                "INFO",
+                &format!("Đang xếp hàng đợi tác vụ Facebook '{holder}' hoàn tất..."),
+                None,
+            );
+        },
+    ) {
+        Some(g) => g,
+        None => {
+            SgtCommentOrchestrator::emit_log(
+                app,
+                "WARN",
+                "Đã hủy Auto Comment khi đang chờ hàng đợi Facebook.",
+                None,
+            );
+            orch.update_snapshot(app, |s| {
+                s.state = RunState::Idle;
+                s.current_task_id = None;
+                s.pause_reason = None;
+            });
+            return;
+        }
+    };
+
     let _ = sgt_comment_store::cleanup_stale_media(&temp_dir, 24);
 
     let open_tasks: Vec<SgtCommentTask> =
@@ -479,7 +516,10 @@ fn execute_run_loop(app: &AppHandle, run_id: String, options: SgtCommentRunOptio
                     SgtCommentOrchestrator::emit_log(
                         app,
                         "WARN",
-                        &format!("Không tải được media {} cho task {}: {err}", media.id, task.name),
+                        &format!(
+                            "Không tải được media {} cho task {}: {err}",
+                            media.id, task.name
+                        ),
                         Some(task.id),
                     );
                 }

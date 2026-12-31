@@ -1,42 +1,11 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { onMounted } from "vue";
 import AppAlert from "@/components/common/AppAlert.vue";
 import AppButton from "@/components/common/AppButton.vue";
 import AppCard from "@/components/common/AppCard.vue";
-import { useTauriEvent } from "@/composables/useTauriEvent";
-import {
-  chromeListProfiles,
-  chromeResumeTask,
-  chromeStopTask,
-  fbShareClearHistory,
-  fbShareGetState,
-  fbShareRunLatest,
-  fbShareSaveConfig,
-} from "@/services/commands";
-import type { ChromeProfile } from "@/types/chrome-profiles.types";
-import type { FbShareEvent, FbShareHistoryItem } from "@/types/fb-share.types";
+import { useFbShareStore } from "@/stores/fb-share.store";
 
-const profiles = ref<ChromeProfile[]>([]);
-const fanpageUrl = ref("");
-const profileId = ref("");
-const history = ref<FbShareHistoryItem[]>([]);
-const logs = ref<FbShareEvent[]>([]);
-
-const isLoading = ref(false);
-const isSaving = ref(false);
-const isRunning = ref(false);
-const isPaused = ref(false);
-
-const statusMessage = ref<string | null>(null);
-const statusVariant = ref<"info" | "success" | "error">("info");
-const duplicateWarning = ref<string | null>(null);
-
-function formatError(err: unknown): string {
-  if (typeof err === "object" && err !== null && "message" in err) {
-    return String((err as { message: unknown }).message);
-  }
-  return String(err);
-}
+const shareStore = useFbShareStore();
 
 function formatTime(iso: string): string {
   try {
@@ -46,134 +15,8 @@ function formatTime(iso: string): string {
   }
 }
 
-function appendLog(event: FbShareEvent) {
-  logs.value = [event, ...logs.value].slice(0, 80);
-  if (event.kind === "paused_for_human") {
-    isPaused.value = true;
-  } else if (event.kind === "completed") {
-    isPaused.value = false;
-  }
-}
-
-useTauriEvent("fb-share:event", (payload) => {
-  appendLog(payload);
-  if (payload.kind === "duplicate_warning") {
-    duplicateWarning.value = payload.message;
-  }
-});
-
-async function loadInitial() {
-  isLoading.value = true;
-  statusMessage.value = null;
-  try {
-    const [profileList, shareState] = await Promise.all([
-      chromeListProfiles(),
-      fbShareGetState(),
-    ]);
-    profiles.value = profileList;
-    fanpageUrl.value = shareState.config.fanpageUrl || "";
-    profileId.value = shareState.config.profileId || profileList[0]?.id || "";
-    history.value = shareState.history;
-  } catch (err) {
-    statusVariant.value = "error";
-    statusMessage.value = formatError(err);
-  } finally {
-    isLoading.value = false;
-  }
-}
-
-async function handleSaveConfig() {
-  isSaving.value = true;
-  statusMessage.value = null;
-  try {
-    const saved = await fbShareSaveConfig({
-      fanpageUrl: fanpageUrl.value,
-      profileId: profileId.value,
-    });
-    fanpageUrl.value = saved.fanpageUrl;
-    profileId.value = saved.profileId;
-    statusVariant.value = "success";
-    statusMessage.value = "Đã lưu cấu hình Fanpage và Profile.";
-  } catch (err) {
-    statusVariant.value = "error";
-    statusMessage.value = formatError(err);
-  } finally {
-    isSaving.value = false;
-  }
-}
-
-async function handleRunLatest() {
-  isRunning.value = true;
-  isPaused.value = false;
-  statusMessage.value = null;
-  duplicateWarning.value = null;
-  logs.value = [];
-
-  try {
-    await fbShareSaveConfig({
-      fanpageUrl: fanpageUrl.value,
-      profileId: profileId.value,
-    });
-    const outcome = await fbShareRunLatest();
-    history.value = [outcome.item, ...history.value].slice(0, 200);
-    if (outcome.duplicateWarning) {
-      duplicateWarning.value = outcome.duplicateWarning;
-    }
-    if (outcome.item.status === "success") {
-      statusVariant.value = "success";
-      const likeNote = outcome.item.liked ? "đã thích" : "bỏ qua thích";
-      statusMessage.value = `Hoàn tất: ${likeNote} & đã share công khai.`;
-    } else {
-      statusVariant.value = "error";
-      statusMessage.value =
-        outcome.item.error || "Chưa hoàn tất được thao tác chia sẻ.";
-    }
-  } catch (err) {
-    statusVariant.value = "error";
-    statusMessage.value = formatError(err);
-  } finally {
-    isRunning.value = false;
-    isPaused.value = false;
-  }
-}
-
-async function handleResume() {
-  if (!profileId.value) return;
-  try {
-    await chromeResumeTask(profileId.value);
-    isPaused.value = false;
-  } catch (err) {
-    statusVariant.value = "error";
-    statusMessage.value = formatError(err);
-  }
-}
-
-async function handleStop() {
-  if (!profileId.value) return;
-  try {
-    await chromeStopTask(profileId.value);
-    isPaused.value = false;
-  } catch (err) {
-    statusVariant.value = "error";
-    statusMessage.value = formatError(err);
-  }
-}
-
-async function handleClearHistory() {
-  try {
-    await fbShareClearHistory();
-    history.value = [];
-    duplicateWarning.value = null;
-    statusVariant.value = "info";
-    statusMessage.value = "Đã xóa lịch sử share.";
-  } catch (err) {
-    statusVariant.value = "error";
-    statusMessage.value = formatError(err);
-  }
-}
-
 onMounted(() => {
-  void loadInitial();
+  void shareStore.loadInitial();
 });
 </script>
 
@@ -187,11 +30,11 @@ onMounted(() => {
               Link Fanpage Facebook
             </span>
             <input
-              v-model="fanpageUrl"
+              v-model="shareStore.fanpageUrl"
               type="url"
               placeholder="https://www.facebook.com/ten-fanpage"
               class="w-full px-3 py-2 text-xs font-mono bg-white border border-black rounded-sm focus:outline-none"
-              :disabled="isRunning"
+              :disabled="shareStore.isRunning"
             />
           </label>
 
@@ -200,18 +43,18 @@ onMounted(() => {
               Chrome Profile Facebook
             </span>
             <select
-              v-model="profileId"
+              v-model="shareStore.profileId"
               class="w-full px-3 py-2 text-xs font-mono bg-white border border-black rounded-sm focus:outline-none"
-              :disabled="isRunning || profiles.length === 0"
+              :disabled="shareStore.isRunning || shareStore.profiles.length === 0"
             >
               <option value="" disabled>
                 {{
-                  profiles.length === 0
+                  shareStore.profiles.length === 0
                     ? "Chưa có profile (tạo ở tab Chrome Profiles)"
                     : "-- Chọn profile --"
                 }}
               </option>
-              <option v-for="p in profiles" :key="p.id" :value="p.id">
+              <option v-for="p in shareStore.profiles" :key="p.id" :value="p.id">
                 {{ p.name }} ({{ p.status }})
               </option>
             </select>
@@ -221,46 +64,64 @@ onMounted(() => {
         <div class="flex flex-wrap items-center gap-2">
           <AppButton
             variant="secondary"
-            :disabled="isLoading || isRunning || isSaving"
-            @click="handleSaveConfig"
+            :disabled="
+              shareStore.isLoading ||
+              shareStore.isRunning ||
+              shareStore.isSaving
+            "
+            @click="shareStore.saveConfig()"
           >
-            {{ isSaving ? "Đang lưu..." : "Lưu cấu hình" }}
+            {{ shareStore.isSaving ? "Đang lưu..." : "Lưu cấu hình" }}
           </AppButton>
 
           <AppButton
             variant="primary"
-            :disabled="isLoading || isRunning || !fanpageUrl || !profileId"
-            @click="handleRunLatest"
+            :disabled="
+              shareStore.isLoading ||
+              shareStore.isRunning ||
+              !shareStore.fanpageUrl ||
+              !shareStore.profileId
+            "
+            @click="shareStore.runLatest()"
           >
-            {{ isRunning ? "Đang chạy..." : "Like & Share bài mới nhất" }}
+            {{
+              shareStore.isWaitingQueue
+                ? "Đang chờ hàng đợi FB..."
+                : shareStore.isRunning
+                  ? "Đang chạy..."
+                  : "Like & Share bài mới nhất"
+            }}
           </AppButton>
 
           <AppButton
-            v-if="isPaused"
+            v-if="shareStore.isPaused"
             variant="secondary"
-            @click="handleResume"
+            @click="shareStore.resume()"
           >
             Tiếp tục
           </AppButton>
 
           <AppButton
-            v-if="isRunning || isPaused"
+            v-if="shareStore.isRunning || shareStore.isPaused"
             variant="danger"
-            @click="handleStop"
+            @click="shareStore.stop()"
           >
             Dừng
           </AppButton>
         </div>
 
-        <AppAlert :message="duplicateWarning" variant="info" />
-        <AppAlert :message="statusMessage" :variant="statusVariant" />
+        <AppAlert :message="shareStore.duplicateWarning" variant="info" />
+        <AppAlert
+          :message="shareStore.statusMessage"
+          :variant="shareStore.statusVariant"
+        />
       </div>
     </AppCard>
 
-    <AppCard v-if="logs.length > 0" title="Nhật ký lần chạy">
+    <AppCard v-if="shareStore.logs.length > 0" title="Nhật ký lần chạy">
       <div class="max-h-48 overflow-y-auto space-y-1 font-mono text-xs">
         <div
-          v-for="(entry, idx) in logs"
+          v-for="(entry, idx) in shareStore.logs"
           :key="`${entry.timestamp}-${idx}`"
           class="flex gap-2 border-b border-neutral-200 pb-1 last:border-0"
         >
@@ -286,20 +147,20 @@ onMounted(() => {
       <div class="space-y-3">
         <div class="flex items-center justify-between">
           <span class="font-mono text-xs text-neutral-600">
-            Tổng: {{ history.length }} bản ghi
+            Tổng: {{ shareStore.history.length }} bản ghi
           </span>
           <AppButton
-            v-if="history.length > 0"
+            v-if="shareStore.history.length > 0"
             variant="ghost"
-            :disabled="isRunning"
-            @click="handleClearHistory"
+            :disabled="shareStore.isRunning"
+            @click="shareStore.clearHistory()"
           >
             Xóa lịch sử
           </AppButton>
         </div>
 
         <div
-          v-if="history.length === 0"
+          v-if="shareStore.history.length === 0"
           class="font-mono text-xs text-neutral-500 py-4 text-center"
         >
           Chưa có lần chạy nào.
@@ -318,7 +179,7 @@ onMounted(() => {
             </thead>
             <tbody>
               <tr
-                v-for="item in history"
+                v-for="item in shareStore.history"
                 :key="item.id"
                 class="border-b border-neutral-200 align-top"
               >
@@ -350,13 +211,16 @@ onMounted(() => {
                 </td>
                 <td class="py-1.5 break-all">
                   <div v-if="item.postUrl">
-                    <span class="text-neutral-500">Gốc:</span> {{ item.postUrl }}
+                    <span class="text-neutral-500">Gốc:</span>
+                    {{ item.postUrl }}
                   </div>
                   <div v-else-if="item.postKey">
-                    <span class="text-neutral-500">Key:</span> {{ item.postKey }}
+                    <span class="text-neutral-500">Key:</span>
+                    {{ item.postKey }}
                   </div>
                   <div v-if="item.sharedPostUrl" class="text-emerald-700">
-                    <span class="text-neutral-500">Đã share:</span> {{ item.sharedPostUrl }}
+                    <span class="text-neutral-500">Đã share:</span>
+                    {{ item.sharedPostUrl }}
                   </div>
                   <div v-if="item.error" class="text-red-700">
                     {{ item.error }}

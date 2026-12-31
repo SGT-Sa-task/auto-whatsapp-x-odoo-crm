@@ -50,7 +50,7 @@ function cleanupSocket(): void {
   try {
     activeSocket.end(undefined);
   } catch {
-    // Ignore close errors during teardown.
+    // Bỏ qua lỗi khi đóng socket trong lúc dọn dẹp.
   }
   activeSocket = null;
 }
@@ -121,7 +121,7 @@ async function startSession(accountId: string, authDir: string): Promise<void> {
     );
   }
 
-  // Strictly read-only passive listener: never sends messages or mutates groups.
+  // Bộ lắng nghe thụ động chỉ đọc: không bao giờ gửi tin nhắn hay thao tác nhóm.
   const sock = makeWASocket({
     ...(version ? { version } : {}),
     auth: state,

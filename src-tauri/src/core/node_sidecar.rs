@@ -7,13 +7,13 @@ use crate::{
     error::{AppError, AppResult},
 };
 
-/// Resolves a Node.js sidecar service entrypoint (`dist/<service>.js` or dev `src/services/<service>/index.ts`).
+/// Tìm entrypoint của service sidecar Node.js (`dist/<service>.js` hoặc dev `src/services/<service>/index.ts`).
 ///
-/// Lookup order:
-/// 1. Dev workspace `node-sidecar/dist/<service>.js` (and `cwd/node-sidecar/dist/<service>.js`)
-/// 2. Tauri `resource_dir` staged bundle (`resources/node-sidecar/dist/<service>.js` or `node-sidecar/dist/<service>.js`)
-/// 3. Executable-adjacent staged bundle (`resources/node-sidecar/dist/<service>.js` or `node-sidecar/dist/<service>.js`)
-/// 4. Dev TypeScript fallback `node-sidecar/src/services/<service>/index.ts` (`use_tsx = true`)
+/// Thứ tự ưu tiên tìm kiếm:
+/// 1. Workspace dev: `node-sidecar/dist/<service>.js` (và `cwd/node-sidecar/dist/<service>.js`)
+/// 2. Bundle đã stage trong Tauri `resource_dir` (`resources/node-sidecar/dist/<service>.js` hoặc `node-sidecar/dist/<service>.js`)
+/// 3. Bundle đã stage cạnh file thực thi (`resources/node-sidecar/dist/<service>.js` hoặc `node-sidecar/dist/<service>.js`)
+/// 4. Fallback TypeScript khi dev: `node-sidecar/src/services/<service>/index.ts` (`use_tsx = true`)
 pub fn resolve_node_sidecar_entry(
     app: Option<&AppHandle>,
     paths: &AppPaths,
@@ -34,7 +34,7 @@ pub fn resolve_node_sidecar_entry(
     )
 }
 
-pub fn resolve_node_sidecar_entry_from_roots(
+fn resolve_node_sidecar_entry_from_roots(
     workspace_root: Option<&Path>,
     cwd: Option<&Path>,
     resource_dir: Option<&Path>,

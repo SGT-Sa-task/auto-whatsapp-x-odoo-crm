@@ -99,13 +99,13 @@ if (!fs.existsSync(stagedModulesSrc)) {
   fail(`Expected staged node_modules at ${stagedModulesSrc}`);
 }
 
-// Remove workspace self-symlink so Tauri bundler does not encounter a dangling symlink.
+// Xóa symlink tự trỏ của workspace để Tauri bundler không gặp lỗi symlink hỏng.
 const selfLink = path.join(stagedModulesSrc, "sgt-node-sidecar");
 if (fs.existsSync(selfLink) || fs.lstatSync(selfLink, { throwIfNoEntry: false })) {
   fs.rmSync(selfLink, { recursive: true, force: true });
 }
 
-// Move node_modules & copy dist/*.js into final resource folder.
+// Di chuyển node_modules và sao chép dist/*.js vào thư mục resource đích.
 fs.renameSync(stagedModulesSrc, stagedModulesDest);
 fs.mkdirSync(outDistDir, { recursive: true });
 for (const entry of REQUIRED_ENTRIES) {
@@ -129,8 +129,8 @@ fs.writeFileSync(
 
 fs.rmSync(tmpStageDir, { recursive: true, force: true });
 
-// Prune any packages unreachable from node-sidecar runtime dependencies
-// (e.g. esbuild@0.28.2 pulled transitively by root vue-router in package-lock.json).
+// Loại bỏ các package không thuộc cây runtime dependencies của node-sidecar
+// (ví dụ: esbuild@0.28.2 bị vue-router ở root kéo gián tiếp vào package-lock.json).
 const sidecarPkg = JSON.parse(
   fs.readFileSync(path.join(sidecarDir, "package.json"), "utf8"),
 );
@@ -176,7 +176,7 @@ if (fs.existsSync(binDir)) {
   fs.rmSync(binDir, { recursive: true, force: true });
 }
 
-// Verify required runtime packages exist and no forbidden UI/dev packages leaked.
+// Kiểm tra đủ các runtime package bắt buộc và không để lọt gói UI/dev nào.
 for (const pkg of REQUIRED_PACKAGES) {
   const pkgPath = path.join(stagedModulesDest, ...pkg.split("/"));
   if (!fs.existsSync(pkgPath)) {

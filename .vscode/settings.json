@@ -50,6 +50,7 @@
     "allfields",
     "auto_whatsapp",
     "Baileys",
+    "condvar",
     "corepack",
     "devscrapper",
     "dotenv",
@@ -67,6 +68,7 @@
     "sess",
     "tauri",
     "whatsapp",
+    "whiskeysockets",
     "winget"
   ],
   "cSpell.ignorePaths": [

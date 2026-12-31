@@ -153,10 +153,7 @@
       "label": "Tauri: Dev Shell (npm.cmd run dev)",
       "type": "shell",
       "command": "cmd.exe",
-      "args": [
-        "/c",
-        "npm.cmd run dev"
-      ],
+      "args": ["/c", "npm.cmd run tauri:dev"],
       "options": {
         "cwd": "${workspaceFolder}"
       },
@@ -170,10 +167,7 @@
       "label": "Tauri: Build Debug",
       "type": "shell",
       "command": "cmd.exe",
-      "args": [
-        "/c",
-        "npm.cmd run build:debug"
-      ],
+      "args": ["/c", "npm.cmd run build:debug"],
       "options": {
         "cwd": "${workspaceFolder}"
       },
@@ -220,10 +214,7 @@
       "label": "Vite: Dev Server (Background)",
       "type": "shell",
       "command": "cmd.exe",
-      "args": [
-        "/c",
-        "npm.cmd run dev"
-      ],
+      "args": ["/c", "npm.cmd run dev"],
       "isBackground": true,
       "options": {
         "cwd": "${workspaceFolder}"

@@ -1,14 +1,14 @@
 import { AuthStatus, AuthUserInfo } from "@/types/odoo.types";
 import { defineStore } from "pinia";
-import { ref } from "vue";
+import { computed, ref } from "vue";
 
 export const useOdooAuthStore = defineStore("odoo_auth", () => {
   const user = ref<AuthUserInfo | null>(null);
   const authStatus = ref<AuthStatus>("checking");
-  // const isAuthenticated = computed(
-  //   () => authStatus.value === "authenticated" && user !== null,
-  // );
-  const isAuthenticated = ref(true);
+  const isAuthenticated = computed(
+    () => authStatus.value === "authenticated" && user !== null,
+  );
+  // const isAuthenticated = ref(true);
 
   function setAuthenticated(userInfo: AuthUserInfo) {
     user.value = userInfo;

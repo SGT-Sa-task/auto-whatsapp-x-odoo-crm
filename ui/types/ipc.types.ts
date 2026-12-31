@@ -62,7 +62,7 @@ export interface TauriCommandMap {
 
   // Odoo Auth commands
   auth_login: {
-    args: { payload: OdooLoginPayload };
+    args: OdooLoginPayload;
     result: AuthUserInfo;
   };
   auth_logout: {
@@ -111,6 +111,7 @@ export interface TauriCommandMap {
     result: FbShareConfig;
   };
   fb_share_run_latest: { args: undefined; result: FbShareRunOutcome };
+  fb_share_stop: { args: { profileId: string }; result: void };
   fb_share_clear_history: { args: undefined; result: void };
 
   // SGT Auto Comment commands

@@ -4,6 +4,7 @@ import DashboardView from "@/views/DashboardView.vue";
 import FbAutoShareView from "@/views/FbAutoShareView.vue";
 import LogsView from "@/views/LogsView.vue";
 import SgtAutoCommentView from "@/views/SgtAutoCommentView.vue";
+import WaBaileysView from "@/views/WaBaileysView.vue";
 import { createRouter, createWebHashHistory } from "vue-router";
 
 const router = createRouter({
@@ -33,6 +34,11 @@ const router = createRouter({
       path: "/sgt-auto-comment",
       name: "sgt-auto-comment",
       component: SgtAutoCommentView,
+    },
+    {
+      path: "/wa-baileys",
+      name: "wa-baileys",
+      component: WaBaileysView,
     },
     {
       path: "/logs",

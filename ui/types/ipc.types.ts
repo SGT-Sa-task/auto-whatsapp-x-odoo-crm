@@ -22,6 +22,11 @@ import type {
   SgtCommentRunOptions,
   SgtCommentTask,
 } from "./sgt-comment.types";
+import type {
+  WaBaileysEvent,
+  WaBaileysLogoutResultDto,
+  WaBaileysStatusDto,
+} from "./wa-baileys.types";
 
 /**
  * Standardized error type serialized from `src-tauri/src/error.rs::AppError`.
@@ -38,6 +43,35 @@ export type AppError =
   | { kind: "Other"; message: string };
 
 export type AppErrorKind = AppError["kind"];
+
+/**
+ * Chuẩn hóa lỗi bất kỳ từ `invoke()` hoặc JS runtime về Discriminated Union `AppError`
+ * khớp 1-1 với `src-tauri/src/error.rs::AppError`.
+ */
+export function toAppError(err: unknown): AppError {
+  if (
+    typeof err === "object" &&
+    err !== null &&
+    "kind" in err &&
+    "message" in err
+  ) {
+    return err as AppError;
+  }
+  return {
+    kind: "Other",
+    message: err instanceof Error ? err.message : String(err),
+  };
+}
+
+/**
+ * Trích xuất thông điệp an toàn để hiển thị trên UI từ `AppError`.
+ */
+export function formatAppErrorMessage(error: AppError): string {
+  if (error.kind === "Api") {
+    return `${error.message.message} (HTTP ${error.message.status})`;
+  }
+  return error.message;
+}
 
 export interface GetRecentLogsArgs {
   maxLines?: number;
@@ -133,6 +167,12 @@ export interface TauriCommandMap {
     result: S360StatusDto;
   };
   sgt_comment_s360_logout: { args: undefined; result: void };
+
+  // WhatsApp Baileys read-only listener commands (single account)
+  wa_baileys_connect: { args: { accountId: string }; result: void };
+  wa_baileys_status: { args: undefined; result: WaBaileysStatusDto };
+  wa_baileys_logout: { args: undefined; result: WaBaileysLogoutResultDto };
+  wa_baileys_close: { args: undefined; result: void };
 }
 
 /**
@@ -143,6 +183,7 @@ export interface TauriEventMap {
   "chrome-playwright://event": ChromePlaywrightEvent;
   "fb-share:event": FbShareEvent;
   "sgt-comment://event": SgtCommentEvent;
+  "wa-baileys://event": WaBaileysEvent;
 }
 
 export type UnlistenFn = () => void;

@@ -25,6 +25,9 @@ use crate::{
         chrome_sidecar::ChromeSidecarManager, logger::log_shell,
         odoo_auth::load_odoo_auth_config, paths::AppPaths,
         sgt_comment_orchestrator::SgtCommentOrchestrator,
+        wa_baileys_sidecar::{
+            default_wa_baileys_auth_dir, find_saved_wa_baileys_account, WaBaileysSidecarManager,
+        },
     },
     state::AppState,
 };
@@ -111,6 +114,7 @@ pub fn run() {
                     "quit" => {
                         let state = app.state::<AppState>();
                         state.chrome_sidecar.stop_all();
+                        state.wa_baileys.stop_all();
                         state.is_quitting.store(true, Ordering::SeqCst);
                         app.exit(0);
                     }
@@ -123,6 +127,11 @@ pub fn run() {
                 })
                 .build(app)?;
 
+            let wa_baileys = WaBaileysSidecarManager::new();
+            let startup_paths = paths.clone();
+            let startup_wa = wa_baileys.clone();
+            let startup_app = app.handle().clone();
+
             app.manage(AppState {
                 paths,
                 is_quitting: Arc::new(AtomicBool::new(false)),
@@ -130,7 +139,48 @@ pub fn run() {
                 odoo_auth_config: load_odoo_auth_config()?,
                 chrome_sidecar: ChromeSidecarManager::new(),
                 sgt_comment_orchestrator: SgtCommentOrchestrator::new(),
+                wa_baileys,
             });
+
+            // Tự động khôi phục phiên wa-baileys đã lưu (nếu có creds.json) trên luồng nền.
+            if let Some(saved_account) = find_saved_wa_baileys_account(&startup_paths) {
+                std::thread::spawn(move || {
+                    match default_wa_baileys_auth_dir(&startup_paths, &saved_account) {
+                        Ok(auth_dir) => {
+                            log_shell(
+                                &startup_paths.logs_dir,
+                                "INFO",
+                                &format!(
+                                    "[wa-baileys] Auto-restoring saved session '{saved_account}'"
+                                ),
+                            );
+                            if let Err(err) = startup_wa.connect(
+                                Some(startup_app),
+                                &startup_paths,
+                                &saved_account,
+                                &auth_dir,
+                            ) {
+                                log_shell(
+                                    &startup_paths.logs_dir,
+                                    "WARN",
+                                    &format!(
+                                        "[wa-baileys] Failed to auto-restore '{saved_account}': {err}"
+                                    ),
+                                );
+                            }
+                        }
+                        Err(err) => {
+                            log_shell(
+                                &startup_paths.logs_dir,
+                                "WARN",
+                                &format!(
+                                    "[wa-baileys] Invalid saved account '{saved_account}': {err}"
+                                ),
+                            );
+                        }
+                    }
+                });
+            }
 
             my_services::start_test_emitter(app.handle().clone());
 
@@ -179,7 +229,11 @@ pub fn run() {
             commands::sgt_comment::sgt_comment_clear_pending,
             commands::sgt_comment::sgt_comment_s360_status,
             commands::sgt_comment::sgt_comment_s360_login,
-            commands::sgt_comment::sgt_comment_s360_logout
+            commands::sgt_comment::sgt_comment_s360_logout,
+            commands::wa_baileys::wa_baileys_connect,
+            commands::wa_baileys::wa_baileys_status,
+            commands::wa_baileys::wa_baileys_logout,
+            commands::wa_baileys::wa_baileys_close
         ])
         .build(tauri::generate_context!())
         .expect("error while building Auto CRM Lead Deal")

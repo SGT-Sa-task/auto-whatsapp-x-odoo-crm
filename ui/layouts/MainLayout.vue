@@ -5,6 +5,7 @@ import TopBar from "@/components/window/TopBar.vue";
 const navLinks = [
   { to: "/", label: "Overview" },
   { to: "/auto-crm-lead-deal", label: "Auto CRM Lead Deal" },
+  { to: "/wa-baileys", label: "WA Baileys (Read-Only)" },
   { to: "/chrome-profiles", label: "Chrome Profiles" },
   { to: "/fb-auto-share", label: "FB Auto Share" },
   { to: "/sgt-auto-comment", label: "Auto Comment" },

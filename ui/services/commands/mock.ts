@@ -1,5 +1,10 @@
 import type { RecentLogs } from "@/types/models";
 import type { AuthUserInfo, OdooLoginPayload } from "@/types/odoo.types";
+import type {
+  WaBaileysEvent,
+  WaBaileysLogoutResultDto,
+  WaBaileysStatusDto,
+} from "@/types/wa-baileys.types";
 
 const MOCK_AUTH_STORAGE_KEY = "auto_crm_lead_deal_mock_auth_user";
 
@@ -85,6 +90,94 @@ export function mockAuthRestoreSession(): AuthUserInfo | null {
   return mockState.authUser;
 }
 
+const mockWaBaileysState: {
+  accountId: string | null;
+  status: WaBaileysStatusDto["status"];
+  phone: string | null;
+  listeners: Set<(event: WaBaileysEvent) => void>;
+} = {
+  accountId: null,
+  status: "idle",
+  phone: null,
+  listeners: new Set(),
+};
+
+function emitMockWaBaileys(event: WaBaileysEvent): void {
+  for (const listener of mockWaBaileysState.listeners) {
+    listener(event);
+  }
+}
+
+export function mockWaBaileysSubscribe(
+  handler: (event: WaBaileysEvent) => void,
+): () => void {
+  mockWaBaileysState.listeners.add(handler);
+  return () => {
+    mockWaBaileysState.listeners.delete(handler);
+  };
+}
+
+export function mockWaBaileysConnect(accountId: string): void {
+  const trimmed = accountId.trim();
+  if (mockWaBaileysState.accountId && mockWaBaileysState.accountId !== trimmed) {
+    throw {
+      kind: "Validation",
+      message: `Chỉ cho phép 1 tài khoản wa-baileys cùng lúc. Hãy đóng hoặc đăng xuất '${mockWaBaileysState.accountId}' trước.`,
+    };
+  }
+  mockWaBaileysState.accountId = trimmed;
+  mockWaBaileysState.status = "connecting";
+  mockWaBaileysState.phone = null;
+  emitMockWaBaileys({
+    type: "connection",
+    accountId: trimmed,
+    status: "connecting",
+  });
+  emitMockWaBaileys({
+    type: "qr",
+    accountId: trimmed,
+    qr: `MOCK_WA_QR_${trimmed}_${Date.now()}`,
+  });
+  appendMockLog("INFO", `Mock wa-baileys connected for '${trimmed}'`);
+}
+
+export function mockWaBaileysStatus(): WaBaileysStatusDto {
+  return {
+    activeAccountId: mockWaBaileysState.accountId,
+    savedAccountId: mockWaBaileysState.accountId,
+    status: mockWaBaileysState.status,
+    phone: mockWaBaileysState.phone,
+  };
+}
+
+export function mockWaBaileysLogout(): WaBaileysLogoutResultDto {
+  const previous = mockWaBaileysState.accountId ?? "";
+  mockWaBaileysState.accountId = null;
+  mockWaBaileysState.status = "idle";
+  mockWaBaileysState.phone = null;
+  emitMockWaBaileys({
+    type: "connection",
+    accountId: previous,
+    status: "close",
+    reason: "logged_out",
+  });
+  appendMockLog("INFO", "Mock wa-baileys logout");
+  return { ok: true, error: null };
+}
+
+export function mockWaBaileysClose(): void {
+  const previous = mockWaBaileysState.accountId ?? "";
+  mockWaBaileysState.accountId = null;
+  mockWaBaileysState.status = "idle";
+  emitMockWaBaileys({
+    type: "connection",
+    accountId: previous,
+    status: "close",
+    reason: "closed",
+  });
+  appendMockLog("INFO", "Mock wa-baileys close");
+}
+
 export const mockCommands = {
   getRecentLogs: mockGetRecentLogs,
   openLogsFolder: mockOpenLogsFolder,
@@ -92,4 +185,9 @@ export const mockCommands = {
   authLogin: mockAuthLogin,
   authLogout: mockAuthLogout,
   authRestoreSession: mockAuthRestoreSession,
+  waBaileysSubscribe: mockWaBaileysSubscribe,
+  waBaileysConnect: mockWaBaileysConnect,
+  waBaileysStatus: mockWaBaileysStatus,
+  waBaileysLogout: mockWaBaileysLogout,
+  waBaileysClose: mockWaBaileysClose,
 };

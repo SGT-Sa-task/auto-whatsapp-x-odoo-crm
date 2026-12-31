@@ -57,9 +57,9 @@ pub fn open_logs_folder(state: State<'_, AppState>) -> AppResult<()> {
 
 #[tauri::command]
 pub fn quit_app(app: AppHandle) -> AppResult<()> {
-    app.state::<AppState>()
-        .is_quitting
-        .store(true, Ordering::SeqCst);
+    let state = app.state::<AppState>();
+    state.wa_baileys.stop_all();
+    state.is_quitting.store(true, Ordering::SeqCst);
     app.exit(0);
     Ok(())
 }

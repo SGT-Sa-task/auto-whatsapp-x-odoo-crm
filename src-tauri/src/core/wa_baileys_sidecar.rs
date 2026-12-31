@@ -1,7 +1,7 @@
 use std::{
     collections::HashMap,
     io::{BufRead, BufReader, Write},
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::{Child, ChildStdin, Command, Stdio},
     sync::{
         atomic::{AtomicU64, Ordering},
@@ -17,6 +17,7 @@ use tauri::{AppHandle, Emitter};
 use crate::{
     core::{logger::log_shell, node_sidecar::resolve_node_sidecar_entry, paths::AppPaths},
     error::{AppError, AppResult},
+    models::wa_baileys::{WaBaileysLogoutResult, WaBaileysStatus},
 };
 
 const SERVICE_NAME: &str = "wa-baileys";
@@ -40,10 +41,10 @@ impl BaileysWorker {
     }
 }
 
-/// Manages a single strictly read-only `wa-baileys` listener sidecar process.
+/// Quản lý duy nhất một tiến trình sidecar `wa-baileys` ở chế độ chỉ đọc (read-only listener).
 ///
-/// Only one `account_id` is allowed to be active at a time. This manager intentionally
-/// exposes NO messaging or group-mutation operations.
+/// Chỉ cho phép tối đa một `account_id` hoạt động tại một thời điểm. Manager này
+/// cố ý KHÔNG cung cấp chức năng gửi tin nhắn hay tạo/thay đổi nhóm.
 #[derive(Clone, Default)]
 pub struct WaBaileysSidecarManager {
     worker: Arc<Mutex<Option<BaileysWorker>>>,
@@ -58,7 +59,7 @@ impl WaBaileysSidecarManager {
         }
     }
 
-    /// Returns the currently active `account_id`, if a listener process is running.
+    /// Trả về `account_id` đang hoạt động, nếu tiến trình listener đang chạy.
     pub fn active_account_id(&self) -> Option<String> {
         self.worker
             .lock()
@@ -66,15 +67,15 @@ impl WaBaileysSidecarManager {
             .and_then(|guard| guard.as_ref().map(|w| w.account_id.clone()))
     }
 
-    /// Starts (if needed) the single read-only listener sidecar for `account_id` and issues `connect`.
+    /// Khởi động (nếu chưa chạy) tiến trình listener chỉ đọc cho `account_id` và gửi lệnh `connect`.
     ///
-    /// Rejects connecting a different `account_id` while another account is still active.
+    /// Từ chối kết nối sang `account_id` khác khi vẫn còn một tài khoản đang hoạt động.
     pub fn connect(
         &self,
         app: Option<AppHandle>,
         paths: &AppPaths,
         account_id: &str,
-        auth_dir: &PathBuf,
+        auth_dir: &Path,
     ) -> AppResult<()> {
         validate_account_id(account_id)?;
         let req_id = format!("connect-{}", Utc::now().timestamp_millis());
@@ -87,21 +88,32 @@ impl WaBaileysSidecarManager {
         self.ensure_worker_and_send(app, paths, account_id, &payload)
     }
 
-    /// Queries current listener status from the active worker.
-    pub fn status(&self, timeout: Duration) -> AppResult<Value> {
+    /// Truy vấn trạng thái hiện tại của listener từ worker đang chạy.
+    pub fn status(&self, paths: &AppPaths, timeout: Duration) -> AppResult<WaBaileysStatus> {
+        let saved_account_id = find_saved_wa_baileys_account(paths);
+        let Some(active_id) = self.active_account_id() else {
+            return Ok(WaBaileysStatus {
+                active_account_id: None,
+                saved_account_id,
+                status: "idle".to_string(),
+                phone: None,
+            });
+        };
         let req_id = format!("status-{}", Utc::now().timestamp_millis());
         let payload = serde_json::json!({ "id": req_id, "cmd": "status" });
-        self.send_request(&req_id, &payload, timeout)
+        let val = self.send_request(&req_id, &payload, timeout)?;
+        Ok(map_status_dto(active_id, saved_account_id, &val))
     }
 
-    /// Logs out and wipes the local Baileys auth directory for the active account.
-    pub fn logout(&self, timeout: Duration) -> AppResult<Value> {
+    /// Đăng xuất và xóa thư mục xác thực Baileys cục bộ của tài khoản đang hoạt động.
+    pub fn logout(&self, timeout: Duration) -> AppResult<WaBaileysLogoutResult> {
         let req_id = format!("logout-{}", Utc::now().timestamp_millis());
         let payload = serde_json::json!({ "id": req_id, "cmd": "logout" });
-        self.send_request(&req_id, &payload, timeout)
+        let val = self.send_request(&req_id, &payload, timeout)?;
+        Ok(map_logout_result_dto(&val))
     }
 
-    /// Gracefully closes the active listener worker while preserving auth state.
+    /// Đóng an toàn worker listener đang chạy nhưng vẫn giữ lại dữ liệu đăng nhập.
     pub fn close(&self) -> AppResult<()> {
         let mut worker = {
             let mut guard = self
@@ -118,17 +130,12 @@ impl WaBaileysSidecarManager {
         Ok(())
     }
 
-    /// Terminates the active `wa-baileys` listener process if running.
+    /// Chấm dứt tiến trình listener `wa-baileys` đang chạy (nếu có).
     pub fn stop_all(&self) {
         let _ = self.close();
     }
 
-    fn send_request(
-        &self,
-        req_id: &str,
-        payload: &Value,
-        timeout: Duration,
-    ) -> AppResult<Value> {
+    fn send_request(&self, req_id: &str, payload: &Value, timeout: Duration) -> AppResult<Value> {
         let (tx, rx) = mpsc::channel();
         {
             let mut guard = self
@@ -265,7 +272,10 @@ impl WaBaileysSidecarManager {
                             break;
                         };
 
-                        if matches!(ev_type.as_str(), "status_result" | "logout_result" | "error") {
+                        if matches!(
+                            ev_type.as_str(),
+                            "status_result" | "logout_result" | "error"
+                        ) {
                             if let Some(ref rid) = req_id {
                                 if let Some(tx) = worker.pending.remove(rid) {
                                     let _ = tx.send(val.clone());
@@ -325,7 +335,7 @@ impl Drop for WaBaileysSidecarManager {
     }
 }
 
-pub fn ensure_single_account(active_account_id: Option<&str>, requested: &str) -> AppResult<()> {
+fn ensure_single_account(active_account_id: Option<&str>, requested: &str) -> AppResult<()> {
     if let Some(active) = active_account_id {
         if active != requested {
             return Err(AppError::Validation(format!(
@@ -336,17 +346,57 @@ pub fn ensure_single_account(active_account_id: Option<&str>, requested: &str) -
     Ok(())
 }
 
-pub fn default_wa_baileys_auth_dir(paths: &AppPaths, account_id: &str) -> AppResult<PathBuf> {
-    validate_account_id(account_id)?;
-    let base = paths
+pub(crate) fn wa_baileys_base_dir(paths: &AppPaths) -> PathBuf {
+    paths
         .config_dir
         .parent()
         .unwrap_or(&paths.config_dir)
-        .join("wa-baileys");
-    Ok(base.join(account_id))
+        .join("wa-baileys")
 }
 
-pub fn validate_account_id(account_id: &str) -> AppResult<()> {
+pub(crate) fn default_wa_baileys_auth_dir(
+    paths: &AppPaths,
+    account_id: &str,
+) -> AppResult<PathBuf> {
+    validate_account_id(account_id)?;
+    Ok(wa_baileys_base_dir(paths).join(account_id))
+}
+
+/// Tìm tài khoản `wa-baileys` đã lưu gần nhất (có chứa `creds.json`) để tự động khôi phục phiên.
+pub(crate) fn find_saved_wa_baileys_account(paths: &AppPaths) -> Option<String> {
+    let base = wa_baileys_base_dir(paths);
+    let entries = std::fs::read_dir(base).ok()?;
+    let mut best: Option<(std::time::SystemTime, String)> = None;
+
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_dir() {
+            continue;
+        }
+        let creds_path = path.join("creds.json");
+        if !creds_path.is_file() {
+            continue;
+        }
+        let Some(name) = entry.file_name().to_str().map(str::to_string) else {
+            continue;
+        };
+        if validate_account_id(&name).is_err() {
+            continue;
+        }
+        let modified = creds_path
+            .metadata()
+            .and_then(|m| m.modified())
+            .unwrap_or(std::time::SystemTime::UNIX_EPOCH);
+        match best {
+            Some((best_time, _)) if modified <= best_time => {}
+            _ => best = Some((modified, name)),
+        }
+    }
+
+    best.map(|(_, name)| name)
+}
+
+fn validate_account_id(account_id: &str) -> AppResult<()> {
     let trimmed = account_id.trim();
     if trimmed.is_empty()
         || !trimmed
@@ -360,14 +410,85 @@ pub fn validate_account_id(account_id: &str) -> AppResult<()> {
     Ok(())
 }
 
-pub fn parse_baileys_event_type(val: &Value) -> &str {
+fn parse_baileys_event_type(val: &Value) -> &str {
     val.get("type").and_then(Value::as_str).unwrap_or("unknown")
+}
+
+fn map_status_dto(
+    active_account_id: String,
+    saved_account_id: Option<String>,
+    val: &Value,
+) -> WaBaileysStatus {
+    let status = val
+        .get("status")
+        .and_then(Value::as_str)
+        .unwrap_or("idle")
+        .to_string();
+    let phone = val.get("phone").and_then(Value::as_str).map(String::from);
+    WaBaileysStatus {
+        active_account_id: Some(active_account_id),
+        saved_account_id,
+        status,
+        phone,
+    }
+}
+
+fn map_logout_result_dto(val: &Value) -> WaBaileysLogoutResult {
+    let ok = val.get("ok").and_then(Value::as_bool).unwrap_or(false);
+    let error = val
+        .get("error")
+        .or_else(|| val.get("message"))
+        .and_then(Value::as_str)
+        .map(String::from);
+    WaBaileysLogoutResult { ok, error }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::Path;
+
+    #[test]
+    fn maps_status_and_logout_json_to_dtos() {
+        let status = map_status_dto(
+            "default".to_string(),
+            Some("default".to_string()),
+            &serde_json::json!({
+                "type": "status_result",
+                "status": "open",
+                "phone": "84896915391"
+            }),
+        );
+        assert_eq!(status.active_account_id.as_deref(), Some("default"));
+        assert_eq!(status.saved_account_id.as_deref(), Some("default"));
+        assert_eq!(status.status, "open");
+        assert_eq!(status.phone.as_deref(), Some("84896915391"));
+
+        let logout_err = map_logout_result_dto(&serde_json::json!({
+            "type": "error",
+            "message": "socket failed"
+        }));
+        assert!(!logout_err.ok);
+        assert_eq!(logout_err.error.as_deref(), Some("socket failed"));
+    }
+
+    #[test]
+    fn finds_saved_wa_baileys_account_with_creds_json() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let paths = AppPaths::resolve_for_os(tmp.path(), tmp.path());
+        assert_eq!(find_saved_wa_baileys_account(&paths), None);
+
+        let base = wa_baileys_base_dir(&paths);
+        let no_creds = base.join("empty-acc");
+        let valid_acc = base.join("sang-saigon-trade");
+        std::fs::create_dir_all(&no_creds).unwrap();
+        std::fs::create_dir_all(&valid_acc).unwrap();
+        std::fs::write(valid_acc.join("creds.json"), "{}").unwrap();
+
+        assert_eq!(
+            find_saved_wa_baileys_account(&paths).as_deref(),
+            Some("sang-saigon-trade")
+        );
+    }
 
     #[test]
     fn enforces_single_active_account() {

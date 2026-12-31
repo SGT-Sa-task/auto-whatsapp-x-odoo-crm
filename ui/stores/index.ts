@@ -3,4 +3,5 @@ export * from "./chrome-profiles.store";
 export * from "./fb-share.store";
 export * from "./settings.store";
 export * from "./ui.store";
+export * from "./wa-baileys.store";
 export * from "./workspace.store";

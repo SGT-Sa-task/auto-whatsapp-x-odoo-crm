@@ -4,6 +4,7 @@ use crate::{
     core::{
         chrome_sidecar::ChromeSidecarManager, paths::AppPaths,
         sgt_comment_orchestrator::SgtCommentOrchestrator,
+        wa_baileys_sidecar::WaBaileysSidecarManager,
     },
     models::auth::{OdooAuthConfig, OdooSession},
 };
@@ -16,4 +17,5 @@ pub struct AppState {
     pub auth_session: Arc<Mutex<Option<OdooSession>>>,
     pub chrome_sidecar: ChromeSidecarManager,
     pub sgt_comment_orchestrator: SgtCommentOrchestrator,
+    pub wa_baileys: WaBaileysSidecarManager,
 }

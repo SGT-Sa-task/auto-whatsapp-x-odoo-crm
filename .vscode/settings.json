@@ -49,10 +49,14 @@
   "cSpell.words": [
     "allfields",
     "auto_whatsapp",
+    "backgrounding",
     "Baileys",
+    "codegraph",
     "condvar",
     "corepack",
+    "Creds",
     "devscrapper",
+    "domcontentloaded",
     "dotenv",
     "electron",
     "evolution",
@@ -69,7 +73,8 @@
     "tauri",
     "whatsapp",
     "whiskeysockets",
-    "winget"
+    "winget",
+    "worktrees"
   ],
   "cSpell.ignorePaths": [
     ".git/**",

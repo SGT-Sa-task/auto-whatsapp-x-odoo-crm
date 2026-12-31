@@ -53,7 +53,7 @@ desktop.ini
 !.vscode/launch.json
 .vscode/*.local.*
 
-# orthers
+# others
 /crawl-data
 .graph-it
 .gemini

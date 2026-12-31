@@ -1,0 +1,23 @@
+{
+  "name": "sgt-node-sidecar",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared Node.js sidecar workspace (chrome-playwright & read-only wa-baileys listener)",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "node -e \"import('node:fs').then(fs=>fs.mkdirSync('dist',{recursive:true}))\" && npm run build:chrome-playwright && npm run build:wa-baileys",
+    "build:chrome-playwright": "esbuild src/services/chrome-playwright/index.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/chrome-playwright.js",
+    "build:wa-baileys": "esbuild src/services/wa-baileys/index.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/wa-baileys.js",
+    "test": "tsx --test \"src/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^7.3.1",
+    "pino": "^10.4.0",
+    "playwright-core": "^1.50.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.0",
+    "tsx": "^4.19.0"
+  }
+}

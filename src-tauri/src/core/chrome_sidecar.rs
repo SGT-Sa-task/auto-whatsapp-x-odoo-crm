@@ -16,7 +16,10 @@ use serde_json::Value;
 use tauri::{AppHandle, Emitter};
 
 use crate::{
-    core::{chrome_profile_store, logger::log_shell, paths::AppPaths},
+    core::{
+        chrome_profile_store, logger::log_shell, node_sidecar::resolve_node_sidecar_entry,
+        paths::AppPaths,
+    },
     error::{AppError, AppResult},
     models::{
         auto_crm_deal::WaSendTextResult,
@@ -971,7 +974,8 @@ impl ChromeSidecarManager {
         let need_spawn = !guard.contains_key(profile_id);
         if need_spawn {
             // nếu chưa có worker cho profile
-            let (entry, use_tsx) = resolve_sidecar_entry(paths)?;
+            let (entry, use_tsx) =
+                resolve_node_sidecar_entry(app.as_ref(), paths, "chrome-playwright")?;
             let sidecar_dir = entry
                 .parent()
                 .and_then(|p| p.parent())
@@ -1304,38 +1308,6 @@ fn emit_event(
         timestamp: Utc::now().to_rfc3339(),
     };
     let _ = app.emit("chrome-playwright://event", event);
-}
-
-fn resolve_sidecar_entry(paths: &AppPaths) -> AppResult<(PathBuf, bool)> {
-    let mut roots = Vec::new();
-    if let Some(ref ws) = paths.workspace_root {
-        roots.push(ws.join("sidecar"));
-    }
-    if let Ok(cwd) = std::env::current_dir() {
-        roots.push(cwd.join("sidecar"));
-    }
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(parent) = exe.parent() {
-            roots.push(parent.join("sidecar"));
-        }
-    }
-
-    for root in &roots {
-        let dist = root.join("dist").join("index.js");
-        if dist.is_file() {
-            return Ok((dist, false));
-        }
-    }
-    for root in &roots {
-        let ts_entry = root.join("src").join("index.ts");
-        if ts_entry.is_file() {
-            return Ok((ts_entry, true));
-        }
-    }
-
-    Err(AppError::Config(
-        "Unable to locate sidecar/dist/index.js or sidecar/src/index.ts".to_string(),
-    ))
 }
 
 #[cfg(test)]

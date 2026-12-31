@@ -1,6 +1,10 @@
 import type { Page } from "playwright-core";
 import { humanDelay } from "../humanize.js";
-import { buildWaSendUrl, isValidWaPhone, normalizeWaPhone } from "./phone.js";
+import {
+  buildWaSendUrl,
+  isValidWaPhone,
+  normalizeWaPhone,
+} from "../../../shared/phone.js";
 import { WA_SELECTORS } from "./selectors.js";
 
 export interface WaSendTextInput {

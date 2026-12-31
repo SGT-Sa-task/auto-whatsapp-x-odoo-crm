@@ -3,11 +3,19 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "workspaces": [
+    "node-sidecar"
+  ],
   "description": "Auto CRM Lead Deal Desktop (Tauri v2 + Chrome Playwright)",
   "scripts": {
     "tauri": "tauri",
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
+    "sidecar:typecheck": "npm run typecheck --workspace=node-sidecar",
+    "sidecar:build": "npm run build --workspace=node-sidecar",
+    "sidecar:test": "npm test --workspace=node-sidecar",
+    "sidecar:stage": "node scripts/stage-node-sidecar.mjs",
+    "build:all": "npm run build && npm run sidecar:build && npm run sidecar:stage",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
     "typecheck": "vue-tsc --noEmit",

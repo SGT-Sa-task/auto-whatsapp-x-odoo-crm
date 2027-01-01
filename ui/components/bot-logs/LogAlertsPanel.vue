@@ -21,11 +21,10 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <aside
-    class="flex flex-col bg-white border-t lg:border-t-0 lg:border-l border-black min-h-0"
-    aria-label="Alerts and events"
-  >
-    <header class="px-4 py-3 border-b border-black">
+  <div class="flex-1 flex flex-col bg-white min-h-0" aria-label="Alerts and events">
+    <header
+      class="px-4 py-2.5 lg:h-15 border-b border-black flex flex-col justify-center shrink-0"
+    >
       <div class="flex items-center justify-between gap-2">
         <h2 class="m-0 text-sm font-bold tracking-tight text-black">
           Alerts &amp; Events
@@ -108,5 +107,5 @@ const emit = defineEmits<{
         Only WARN, ERROR, and PAUSED events appear here. Click an alert to jump to message.
       </p>
     </div>
-  </aside>
+  </div>
 </template>

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { useUnifiedBotLogs } from "@/composables/useUnifiedBotLogs";
-import LogAlertsPanel from "./LogAlertsPanel.vue";
 import LogChannelList from "./LogChannelList.vue";
 import LogMessageStream from "./LogMessageStream.vue";
+import LogRightSidebar from "./LogRightSidebar.vue";
 
 const {
   channels,
@@ -30,7 +30,7 @@ const {
 
 <template>
   <div
-    class="bg-white border border-black rounded-sm grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)_270px] min-h-[600px] lg:h-[calc(100vh-220px)] lg:max-h-[760px] overflow-hidden"
+    class="bg-white border border-black rounded-sm grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)_290px] min-h-150 lg:h-[calc(100vh-220px)] lg:max-h-190 overflow-hidden"
   >
     <LogChannelList
       :channels="channels"
@@ -60,7 +60,7 @@ const {
       @refresh="refreshStatus"
     />
 
-    <LogAlertsPanel
+    <LogRightSidebar
       :alerts="alertEntries"
       :active-channel-id="activeChannelId"
       :active-channel-name="activeChannel.name"

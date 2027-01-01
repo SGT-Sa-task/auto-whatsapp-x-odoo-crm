@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from "vue";
 import type {
   BotChannelSummary,
   BotLogLevelFilter,
@@ -9,6 +8,7 @@ import {
   getBubbleSurfaceClass,
   getLevelBadgeClass,
 } from "@/utils/unified-logs.utils";
+import { nextTick, ref, watch } from "vue";
 import BotAvatar from "./BotAvatar.vue";
 
 export interface Props {
@@ -36,7 +36,12 @@ const emit = defineEmits<{
   refresh: [];
 }>();
 
-const levelOptions: readonly BotLogLevelFilter[] = ["ALL", "INFO", "WARN", "ERROR"];
+const levelOptions: readonly BotLogLevelFilter[] = [
+  "ALL",
+  "INFO",
+  "WARN",
+  "ERROR",
+];
 const feedRef = ref<HTMLDivElement | null>(null);
 
 function scrollToBottom(): void {
@@ -63,7 +68,9 @@ watch(
   async (entryId) => {
     if (!entryId) return;
     await nextTick();
-    const el = feedRef.value?.querySelector(`[data-log-id="${CSS.escape(entryId)}"]`);
+    const el = feedRef.value?.querySelector(
+      `[data-log-id="${CSS.escape(entryId)}"]`,
+    );
     if (el instanceof HTMLElement) {
       el.scrollIntoView({ behavior: "smooth", block: "center" });
     }
@@ -82,10 +89,13 @@ function getStatusPillClass(status: string): string {
 </script>
 
 <template>
-  <section class="flex flex-col bg-neutral-50 min-h-0" aria-label="Log message stream">
+  <section
+    class="flex flex-col bg-neutral-50 min-h-0"
+    aria-label="Log message stream"
+  >
     <!-- Header -->
     <header
-      class="px-4 py-2.5 bg-white border-b border-black flex flex-wrap items-center justify-between gap-3"
+      class="px-4 py-2.5 lg:min-h-15 bg-white border-b border-black flex flex-wrap items-center justify-between gap-3 shrink-0"
     >
       <div class="flex items-center gap-3 min-w-0">
         <BotAvatar
@@ -96,7 +106,9 @@ function getStatusPillClass(status: string): string {
         />
         <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-2">
-            <h2 class="m-0 text-sm font-bold tracking-tight text-black truncate">
+            <h2
+              class="m-0 text-sm font-bold tracking-tight text-black truncate"
+            >
               {{ props.activeChannel.name }}
             </h2>
             <span
@@ -171,7 +183,7 @@ function getStatusPillClass(status: string): string {
     <div ref="feedRef" class="flex-1 overflow-y-auto px-4 py-4 space-y-4">
       <div
         v-if="props.groupedMessages.length === 0"
-        class="h-full min-h-[240px] flex flex-col items-center justify-center text-center gap-2"
+        class="h-full min-h-60 flex flex-col items-center justify-center text-center gap-2"
       >
         <div
           class="w-10 h-10 rounded-sm border border-black bg-white flex items-center justify-center font-mono text-xs text-neutral-500"
@@ -183,10 +195,12 @@ function getStatusPillClass(status: string): string {
         </p>
         <p class="m-0 text-xs font-mono text-neutral-500 max-w-sm">
           <template v-if="props.activeChannel.id === 'all'">
-            Chưa có sự kiện quan trọng (milestone / cảnh báo). Chọn từng bot bên trái để xem log chi tiết.
+            Chưa có sự kiện quan trọng (milestone / cảnh báo). Chọn từng bot bên
+            trái để xem log chi tiết.
           </template>
           <template v-else>
-            Log mới từ {{ props.activeChannel.name }} sẽ xuất hiện tại đây theo dạng message.
+            Log mới từ {{ props.activeChannel.name }} sẽ xuất hiện tại đây theo
+            dạng message.
           </template>
         </p>
       </div>
@@ -225,7 +239,9 @@ function getStatusPillClass(status: string): string {
 
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-1.5 mb-1">
-                <span class="text-xs font-semibold text-black">{{ entry.botName }}</span>
+                <span class="text-xs font-semibold text-black">{{
+                  entry.botName
+                }}</span>
                 <span
                   class="px-1 py-0.5 bg-neutral-100 border border-black/30 rounded-sm font-mono text-[10px] uppercase text-neutral-700"
                 >
@@ -246,7 +262,10 @@ function getStatusPillClass(status: string): string {
                   DEBUG
                 </span>
                 <span
-                  v-else-if="entry.tier === 'milestone' && props.activeChannel.id !== 'all'"
+                  v-else-if="
+                    entry.tier === 'milestone' &&
+                    props.activeChannel.id !== 'all'
+                  "
                   class="px-1 py-0.5 bg-black text-white border border-black rounded-sm font-mono text-[10px] uppercase"
                 >
                   MILESTONE
@@ -258,7 +277,7 @@ function getStatusPillClass(status: string): string {
 
               <div
                 :class="[
-                  'inline-block max-w-full px-3 py-2 border border-black rounded-sm text-xs text-black leading-relaxed whitespace-pre-wrap break-words',
+                  'inline-block max-w-full px-3 py-2 border border-black rounded-sm text-xs text-black leading-relaxed whitespace-pre-wrap wrap-break-word',
                   getBubbleSurfaceClass(entry.level),
                 ]"
               >
@@ -287,7 +306,7 @@ function getStatusPillClass(status: string): string {
     <footer
       class="px-3 py-2.5 bg-white border-t border-black flex flex-wrap items-center gap-2"
     >
-      <div class="relative flex-1 min-w-[180px]">
+      <div class="relative flex-1 min-w-45">
         <svg
           class="w-3.5 h-3.5 text-neutral-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
           viewBox="0 0 24 24"
@@ -309,7 +328,11 @@ function getStatusPillClass(status: string): string {
         />
       </div>
 
-      <div class="flex items-center gap-1" role="group" aria-label="Filter by log level">
+      <div
+        class="flex items-center gap-1"
+        role="group"
+        aria-label="Filter by log level"
+      >
         <button
           v-for="lvl in levelOptions"
           :key="lvl"
@@ -326,7 +349,9 @@ function getStatusPillClass(status: string): string {
         </button>
       </div>
 
-      <span class="font-mono text-[10px] uppercase text-neutral-500 shrink-0 ml-auto">
+      <span
+        class="font-mono text-[10px] uppercase text-neutral-500 shrink-0 ml-auto"
+      >
         {{ props.filteredCount }} / {{ props.totalCount }} LOGS
       </span>
     </footer>

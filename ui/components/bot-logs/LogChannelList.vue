@@ -26,12 +26,14 @@ function handleSearchInput(event: Event): void {
     class="flex flex-col bg-white border-b lg:border-b-0 lg:border-r border-black min-h-0"
     aria-label="Bot channels"
   >
-    <div class="px-4 py-3 border-b border-black flex items-center justify-between">
+    <header
+      class="px-4 py-2.5 lg:h-15 border-b border-black flex items-center justify-between gap-2 shrink-0"
+    >
       <h2 class="m-0 text-sm font-bold tracking-tight text-black">Bot Channels</h2>
       <span class="font-mono text-[10px] uppercase text-neutral-500">
         {{ props.channels.length }} ITEMS
       </span>
-    </div>
+    </header>
 
     <div class="p-3 border-b border-black bg-neutral-50">
       <div class="relative">

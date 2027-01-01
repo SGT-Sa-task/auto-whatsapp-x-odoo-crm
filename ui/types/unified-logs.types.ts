@@ -65,3 +65,41 @@ export interface UnifiedLogFilterOptions {
   query: string;
   debugEnabled: boolean;
 }
+
+export type RightPanelTabId = "tasks" | "alerts";
+
+export type BotTaskStatus =
+  | "running"
+  | "paused_for_human"
+  | "waiting_queue"
+  | "stopping"
+  | "connected"
+  | "connecting"
+  | "idle"
+  | "error";
+
+export type BotTaskActionKind = "run" | "resume" | "stop" | "show";
+
+export interface UnifiedBotTask {
+  id: string;
+  botId: BotId;
+  botName: string;
+  avatarCode: string;
+  avatarBgClass: string;
+  sourceTag: BotLogSourceTag;
+  status: BotTaskStatus;
+  statusLabel: string;
+  isActive: boolean;
+  title: string;
+  subtitle: string;
+  progress?: {
+    done: number;
+    total: number;
+  };
+  routeTo: string;
+  canRun: boolean;
+  canResume: boolean;
+  canStop: boolean;
+  canShow: boolean;
+  runLabel?: string;
+}

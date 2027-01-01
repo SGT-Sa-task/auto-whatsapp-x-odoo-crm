@@ -83,7 +83,7 @@ watch(
 
       <pre
         ref="logViewerRef"
-        class="m-0 bg-neutral-100 border border-black rounded-sm p-3 overflow-auto font-mono text-xs text-black leading-relaxed whitespace-pre-wrap break-words h-[520px]"
+        class="m-0 bg-neutral-100 border border-black rounded-sm p-3 overflow-auto font-mono text-xs text-black leading-relaxed whitespace-pre-wrap wrap-break-word h-130"
       >{{ displayLogs }}</pre>
     </AppCard>
   </div>
@@ -110,7 +110,7 @@ watch(
 
     <pre
       ref="logViewerRef"
-      class="m-0 bg-neutral-100 border border-black rounded-sm p-3 overflow-auto font-mono text-xs text-black leading-relaxed whitespace-pre-wrap break-words h-[230px]"
+      class="m-0 bg-neutral-100 border border-black rounded-sm p-3 overflow-auto font-mono text-xs text-black leading-relaxed whitespace-pre-wrap wrap-break-word h-57.5"
     >{{ displayLogs }}</pre>
   </AppCard>
 </template>

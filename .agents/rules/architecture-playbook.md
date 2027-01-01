@@ -1,5 +1,5 @@
 ---
-trigger: model_decision
+trigger: always
 description: Quy định bắt buộc đọc và tuân thủ tài liệu architecture-playbook (Rust backend & UI frontend) khi thiết kế, thêm mới hoặc chỉnh sửa code trong src-tauri/ và ui/.
 ---
 
@@ -14,5 +14,6 @@ Trước khi thiết kế kiến trúc, tạo module/tính năng mới hoặc ch
   Đọc và tuân thủ `.agents/agent-docs/architecture-playbook/ui-architecture-playbook.md` khi làm việc với views, components, composables, stores, types và command wrappers.
 
 **Nguyên tắc:**
+
 - Giữ đúng ranh giới tầng (layering) và quy ước đặt tên đã mô tả trong playbook.
 - Nếu đề xuất thay đổi khác với playbook, phải nêu rõ lý do và hỏi ý kiến người dùng trước khi thực hiện.

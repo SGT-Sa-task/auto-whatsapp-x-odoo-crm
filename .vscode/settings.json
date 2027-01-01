@@ -68,6 +68,7 @@
     "postmaster",
     "psql",
     "pwsh",
+    "RAII",
     "SaigonTrade",
     "sess",
     "tauri",

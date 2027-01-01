@@ -50,6 +50,7 @@ description: khi thiết kế giao diện (ui) cho app, phong cách đơn giản
 
 ## 7. Quy chuẩn code Tailwind CSS
 
+- **Ưu tiên Dynamic Spacing Scale & Utility chuẩn Tailwind v4:** Luôn dùng cú pháp hệ số `--spacing` chuẩn (`min-h-150`, `w-65`, `max-h-190`, `p-4`, `gap-3` — mỗi đơn vị = `0.25rem` = `4px`) thay cho Arbitrary Values (`min-h-[600px]`, `w-[260px]`). Dùng `wrap-break-word` thay cho `break-words` đã deprecated ở Tailwind v4. Chỉ dùng `[...]` khi là giá trị phức tạp không biểu diễn được bằng bội số 4px (như `calc(100vh-220px)`, `grid-cols-[260px_minmax(0,1fr)_290px]`).
 - **Mobile-first Responsive:** Luôn khai báo từ màn hình nhỏ trước (`grid-cols-1 md:grid-cols-2 lg:grid-cols-3`).
 - **Không viết CSS rời:** Chỉ sử dụng utility classes của Tailwind CSS; không tạo file `.css` riêng hay dùng inline `style={{...}}`.
 - **Tách biệt Mock Data:** Gom dữ liệu giả lập thành các mảng/object riêng ở đầu file hoặc file `mock.ts` để dễ dàng thay thế bằng API thật sau này.

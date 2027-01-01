@@ -4,6 +4,7 @@ import type {
   BotId,
   BotLogLevel,
   BotLogLevelFilter,
+  BotLogTier,
   UnifiedLogDateGroup,
   UnifiedLogEntry,
   UnifiedLogFilterOptions,
@@ -164,6 +165,23 @@ export function isAlertLevel(level: BotLogLevel): boolean {
   return level === "WARN" || level === "ERROR" || level === "PAUSED";
 }
 
+export function normalizeTier(
+  rawTier: string | undefined,
+  level: BotLogLevel,
+): BotLogTier {
+  if (rawTier === "milestone" || rawTier === "normal" || rawTier === "debug") {
+    return rawTier;
+  }
+  return isAlertLevel(level) ? "milestone" : "normal";
+}
+
+/**
+ * Determines whether a log entry should appear in the main `All Bots` channel.
+ */
+export function isVisibleInMainChannel(entry: UnifiedLogEntry): boolean {
+  return entry.tier === "milestone" || isAlertLevel(entry.level);
+}
+
 export function matchesLevelFilter(
   level: BotLogLevel,
   filter: BotLogLevelFilter,
@@ -179,8 +197,11 @@ export function filterUnifiedLogs(
 ): UnifiedLogEntry[] {
   const needle = options.query.trim().toLowerCase();
   return entries.filter((entry) => {
-    if (options.channelId !== "all" && entry.botId !== options.channelId) {
-      return false;
+    if (options.channelId === "all") {
+      if (!isVisibleInMainChannel(entry)) return false;
+    } else {
+      if (entry.botId !== options.channelId) return false;
+      if (!options.debugEnabled && entry.tier === "debug") return false;
     }
     if (!matchesLevelFilter(entry.level, options.levelFilter)) {
       return false;
@@ -190,7 +211,7 @@ export function filterUnifiedLogs(
       .map((m) => `${m.label} ${m.value}`)
       .join(" ");
     const haystack =
-      `${entry.botName} ${entry.sourceTag} ${entry.level} ${entry.message} ${metaText}`.toLowerCase();
+      `${entry.botName} ${entry.sourceTag} ${entry.level} ${entry.tier} ${entry.message} ${metaText}`.toLowerCase();
     return haystack.includes(needle);
   });
 }

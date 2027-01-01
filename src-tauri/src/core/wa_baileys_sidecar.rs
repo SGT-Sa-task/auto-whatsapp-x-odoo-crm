@@ -15,7 +15,11 @@ use serde_json::Value;
 use tauri::{AppHandle, Emitter};
 
 use crate::{
-    core::{logger::log_shell, node_sidecar::resolve_node_sidecar_entry, paths::AppPaths},
+    core::{
+        logger::{log_shell, sidecar_log_level},
+        node_sidecar::resolve_node_sidecar_entry,
+        paths::AppPaths,
+    },
     error::{AppError, AppResult},
     models::wa_baileys::{WaBaileysLogoutResult, WaBaileysStatus},
 };
@@ -194,6 +198,16 @@ impl WaBaileysSidecarManager {
             if use_tsx {
                 cmd.arg("--import").arg("tsx");
             }
+            if std::env::var_os("LOG_LEVEL").is_none() {
+                cmd.env("LOG_LEVEL", sidecar_log_level());
+            }
+            tracing::debug!(
+                account_id = %account_id,
+                entry = %entry.display(),
+                use_tsx,
+                cwd = %sidecar_dir.display(),
+                "Spawning wa-baileys sidecar"
+            );
             log_shell(
                 &paths.logs_dir,
                 "INFO",
@@ -346,7 +360,7 @@ fn ensure_single_account(active_account_id: Option<&str>, requested: &str) -> Ap
     Ok(())
 }
 
-pub(crate) fn wa_baileys_base_dir(paths: &AppPaths) -> PathBuf {
+pub fn wa_baileys_base_dir(paths: &AppPaths) -> PathBuf {
     paths
         .config_dir
         .parent()
@@ -354,16 +368,13 @@ pub(crate) fn wa_baileys_base_dir(paths: &AppPaths) -> PathBuf {
         .join("wa-baileys")
 }
 
-pub(crate) fn default_wa_baileys_auth_dir(
-    paths: &AppPaths,
-    account_id: &str,
-) -> AppResult<PathBuf> {
+pub fn default_wa_baileys_auth_dir(paths: &AppPaths, account_id: &str) -> AppResult<PathBuf> {
     validate_account_id(account_id)?;
     Ok(wa_baileys_base_dir(paths).join(account_id))
 }
 
 /// Tìm tài khoản `wa-baileys` đã lưu gần nhất (có chứa `creds.json`) để tự động khôi phục phiên.
-pub(crate) fn find_saved_wa_baileys_account(paths: &AppPaths) -> Option<String> {
+pub fn find_saved_wa_baileys_account(paths: &AppPaths) -> Option<String> {
     let base = wa_baileys_base_dir(paths);
     let entries = std::fs::read_dir(base).ok()?;
     let mut best: Option<(std::time::SystemTime, String)> = None;

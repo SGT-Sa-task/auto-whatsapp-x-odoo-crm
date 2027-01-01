@@ -18,9 +18,12 @@ use crate::{
         sgt_comment_odoo, sgt_comment_store,
     },
     error::{AppError, AppResult},
-    models::sgt_comment::{
-        PendingCommentTask, PendingStage, RunHistoryEntry, RunSnapshot, RunState, RunTaskResult,
-        SgtCommentEvent, SgtCommentRunOptions, SgtCommentTask,
+    models::{
+        sgt_comment::{
+            PendingCommentTask, PendingStage, RunHistoryEntry, RunSnapshot, RunState,
+            RunTaskResult, SgtCommentEvent, SgtCommentRunOptions, SgtCommentTask,
+        },
+        LogTier,
     },
     state::AppState,
 };
@@ -56,10 +59,21 @@ impl SgtCommentOrchestrator {
     }
 
     fn emit_log(app: &AppHandle, level: &str, message: &str, task_id: Option<i64>) {
+        Self::emit_log_with_tier(app, level, LogTier::from_level(level), message, task_id);
+    }
+
+    fn emit_log_with_tier(
+        app: &AppHandle,
+        level: &str,
+        tier: LogTier,
+        message: &str,
+        task_id: Option<i64>,
+    ) {
         let _ = app.emit(
             "sgt-comment://event",
             SgtCommentEvent::Log {
                 level: level.to_string(),
+                tier,
                 message: message.to_string(),
                 task_id,
                 timestamp: Utc::now().to_rfc3339(),
@@ -265,10 +279,11 @@ pub fn resume_pending_task(app: &AppHandle, task_id: i64) -> AppResult<()> {
         pending.stage,
     )?;
 
-    SgtCommentOrchestrator::emit_log(
+    SgtCommentOrchestrator::emit_log_with_tier(
         app,
         "INFO",
-        &format!("Đã nộp tiếp thành công task {}", pending.name),
+        LogTier::Milestone,
+        &format!("Em đã nộp tiếp thành công task {} rồi ạ.", pending.name),
         Some(task_id),
     );
     let _ = app.emit("sgt-comment://event", SgtCommentEvent::TasksChanged);
@@ -328,7 +343,7 @@ fn execute_run_loop(app: &AppHandle, run_id: String, options: SgtCommentRunOptio
             SgtCommentOrchestrator::emit_log(
                 app,
                 "INFO",
-                &format!("Đang xếp hàng đợi tác vụ Facebook '{holder}' hoàn tất..."),
+                &format!("Em đang xếp hàng chờ tác vụ Facebook '{holder}' chạy xong..."),
                 None,
             );
         },
@@ -338,7 +353,7 @@ fn execute_run_loop(app: &AppHandle, run_id: String, options: SgtCommentRunOptio
             SgtCommentOrchestrator::emit_log(
                 app,
                 "WARN",
-                "Đã hủy Auto Comment khi đang chờ hàng đợi Facebook.",
+                "Em đã hủy tự động bình luận khi đang chờ hàng đợi Facebook.",
                 None,
             );
             orch.update_snapshot(app, |s| {
@@ -363,7 +378,7 @@ fn execute_run_loop(app: &AppHandle, run_id: String, options: SgtCommentRunOptio
                 SgtCommentOrchestrator::emit_log(
                     app,
                     "ERROR",
-                    &format!("Lỗi tải task SGT: {err}"),
+                    &format!("Em chưa tải được danh sách task SGT: {err}"),
                     None,
                 );
                 orch.update_snapshot(app, |s| {
@@ -382,7 +397,7 @@ fn execute_run_loop(app: &AppHandle, run_id: String, options: SgtCommentRunOptio
         app,
         "INFO",
         &format!(
-            "Bắt đầu chạy {} task với profile {}",
+            "Em bắt đầu chạy {} task bình luận với hồ sơ {} nhé.",
             open_tasks.len(),
             profile.name
         ),
@@ -391,7 +406,7 @@ fn execute_run_loop(app: &AppHandle, run_id: String, options: SgtCommentRunOptio
 
     for (idx, mut task) in open_tasks.into_iter().enumerate() {
         if orch.stop_flag.load(Ordering::SeqCst) {
-            SgtCommentOrchestrator::emit_log(app, "WARN", "Đã dừng vòng lặp theo yêu cầu.", None);
+            SgtCommentOrchestrator::emit_log(app, "WARN", "Em đã dừng vòng lặp theo yêu cầu ạ.", None);
             break;
         }
 
@@ -409,7 +424,7 @@ fn execute_run_loop(app: &AppHandle, run_id: String, options: SgtCommentRunOptio
             SgtCommentOrchestrator::emit_log(
                 app,
                 "WARN",
-                &format!("Bỏ qua task {} (đang có trong Cần kiểm tra)", task.name),
+                &format!("Em tạm bỏ qua task {} (đang nằm trong mục Cần kiểm tra).", task.name),
                 Some(task.id),
             );
             results.push(RunTaskResult {
@@ -431,7 +446,7 @@ fn execute_run_loop(app: &AppHandle, run_id: String, options: SgtCommentRunOptio
                     SgtCommentOrchestrator::emit_log(
                         app,
                         "ERROR",
-                        &format!("Phiên SGT hết hạn: {msg}"),
+                        &format!("Phiên SGT đã hết hạn, anh/chị đăng nhập lại giúp em nhé: {msg}"),
                         Some(task.id),
                     );
                     break;
@@ -441,7 +456,7 @@ fn execute_run_loop(app: &AppHandle, run_id: String, options: SgtCommentRunOptio
                     SgtCommentOrchestrator::emit_log(
                         app,
                         "ERROR",
-                        &format!("Lỗi lấy content: {err}"),
+                        &format!("Em chưa lấy được nội dung bình luận: {err}"),
                         Some(task.id),
                     );
                     results.push(RunTaskResult {
@@ -456,14 +471,19 @@ fn execute_run_loop(app: &AppHandle, run_id: String, options: SgtCommentRunOptio
                     continue;
                 }
             };
-        println!("Task {} có {} content Approved", task.name, contents.len());
+        tracing::debug!(
+            task_id = task.id,
+            task_name = %task.name,
+            approved_contents = contents.len(),
+            "Loaded approved comment contents"
+        );
 
         if contents.is_empty() {
             skipped += 1;
             SgtCommentOrchestrator::emit_log(
                 app,
                 "WARN",
-                &format!("Task {} chưa có content Approved", task.name),
+                &format!("Task {} chưa có nội dung được duyệt, em xin phép bỏ qua.", task.name),
                 Some(task.id),
             );
             results.push(RunTaskResult {
@@ -503,7 +523,7 @@ fn execute_run_loop(app: &AppHandle, run_id: String, options: SgtCommentRunOptio
                         app,
                         "INFO",
                         &format!(
-                            "Đã tải media {} ({}) cho task {}",
+                            "Em đã tải tệp đính kèm {} ({}) cho task {}.",
                             media.id,
                             path.display(),
                             task.name
@@ -517,7 +537,7 @@ fn execute_run_loop(app: &AppHandle, run_id: String, options: SgtCommentRunOptio
                         app,
                         "WARN",
                         &format!(
-                            "Không tải được media {} cho task {}: {err}",
+                            "Em chưa tải được tệp đính kèm {} cho task {}: {err}",
                             media.id, task.name
                         ),
                         Some(task.id),
@@ -589,7 +609,7 @@ fn execute_run_loop(app: &AppHandle, run_id: String, options: SgtCommentRunOptio
                         SgtCommentOrchestrator::emit_log(
                             app,
                             "WARN",
-                            &format!("Reroll task {} ({reason})", task.name),
+                            &format!("Em đang đổi bài (reroll) cho task {} ({reason}).", task.name),
                             Some(task.id),
                         );
                         match sgt_comment_odoo::reroll_task(
@@ -622,7 +642,7 @@ fn execute_run_loop(app: &AppHandle, run_id: String, options: SgtCommentRunOptio
                                 SgtCommentOrchestrator::emit_log(
                                     app,
                                     "ERROR",
-                                    &format!("Reroll thất bại: {e}"),
+                                    &format!("Em chưa đổi bài (reroll) được ạ: {e}"),
                                     Some(task.id),
                                 );
                             }
@@ -682,10 +702,11 @@ fn execute_run_loop(app: &AppHandle, run_id: String, options: SgtCommentRunOptio
                 ) {
                     Ok(()) => {
                         succeeded += 1;
-                        SgtCommentOrchestrator::emit_log(
+                        SgtCommentOrchestrator::emit_log_with_tier(
                             app,
                             "INFO",
-                            &format!("Hoàn tất task {}", task.name),
+                            LogTier::Milestone,
+                            &format!("Em đã hoàn thành task bình luận {} rồi ạ.", task.name),
                             Some(task.id),
                         );
                         results.push(RunTaskResult {
@@ -713,7 +734,7 @@ fn execute_run_loop(app: &AppHandle, run_id: String, options: SgtCommentRunOptio
                         SgtCommentOrchestrator::emit_log(
                             app,
                             "ERROR",
-                            &format!("Đã comment nhưng lỗi nộp: {err}"),
+                            &format!("Em đã bình luận xong nhưng chưa nộp lên hệ thống được: {err}"),
                             Some(task.id),
                         );
                         results.push(RunTaskResult {

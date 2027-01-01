@@ -33,9 +33,17 @@ let reconnectAttempt = 0;
 let reconnectTimer: NodeJS.Timeout | null = null;
 let intentionalClose = false;
 
-function emitLog(level: "INFO" | "WARN" | "ERROR", message: string): void {
+type LogTier = "milestone" | "normal" | "debug";
+
+function emitLog(
+  level: "INFO" | "WARN" | "ERROR",
+  message: string,
+  tier?: LogTier,
+): void {
+  const resolvedTier: LogTier =
+    tier ?? (level === "WARN" || level === "ERROR" ? "milestone" : "normal");
   writeStderrLog(SERVICE, level, message);
-  writeNdjson({ type: "log", level, message });
+  writeNdjson({ type: "log", level, tier: resolvedTier, message });
 }
 
 function clearReconnectTimer(): void {
@@ -84,14 +92,14 @@ function scheduleReconnect(reason: string): void {
   reconnectAttempt += 1;
   emitLog(
     "WARN",
-    `Disconnected (${reason}). Reconnecting in ${delayMs}ms (attempt ${reconnectAttempt})...`,
+    `Em bị mất kết nối (${reason}). Em sẽ thử kết nối lại sau ${Math.round(delayMs / 1000)} giây (lần ${reconnectAttempt})...`,
   );
   reconnectTimer = setTimeout(() => {
     if (!intentionalClose && currentAccountId && currentAuthDir) {
       startSession(currentAccountId, currentAuthDir).catch((err) => {
         emitLog(
           "ERROR",
-          `Reconnect failed: ${err instanceof Error ? err.message : String(err)}`,
+          `Em kết nối lại chưa thành công: ${err instanceof Error ? err.message : String(err)}`,
         );
       });
     }
@@ -117,7 +125,7 @@ async function startSession(accountId: string, authDir: string): Promise<void> {
   } catch (err) {
     emitLog(
       "WARN",
-      `Failed to fetch latest WA version, using default: ${err instanceof Error ? err.message : String(err)}`,
+      `Em chưa lấy được phiên bản WhatsApp mới nhất nên tạm dùng mặc định: ${err instanceof Error ? err.message : String(err)}`,
     );
   }
 
@@ -136,7 +144,7 @@ async function startSession(accountId: string, authDir: string): Promise<void> {
     saveCreds().catch((err) => {
       emitLog(
         "ERROR",
-        `Failed to save credentials: ${err instanceof Error ? err.message : String(err)}`,
+        `Em chưa lưu được thông tin đăng nhập: ${err instanceof Error ? err.message : String(err)}`,
       );
     });
   });
@@ -155,7 +163,8 @@ async function startSession(accountId: string, authDir: string): Promise<void> {
       emitConnection("open", phone ? { phone } : undefined);
       emitLog(
         "INFO",
-        `Connected read-only listener for account ${accountId}${phone ? ` (${phone})` : ""}.`,
+        `Em đã kết nối WhatsApp (chế độ chỉ đọc) cho tài khoản ${accountId}${phone ? ` (${phone})` : ""} rồi ạ.`,
+        "milestone",
       );
       return;
     }
@@ -177,7 +186,10 @@ async function startSession(accountId: string, authDir: string): Promise<void> {
       if (isLoggedOut) {
         currentPhone = undefined;
         emitConnection("close", { reason });
-        emitLog("WARN", `Account ${accountId} logged out. Waiting for manual reconnect.`);
+        emitLog(
+          "WARN",
+          `Tài khoản ${accountId} đã đăng xuất, anh/chị kết nối lại giúp em khi cần nhé.`,
+        );
         return;
       }
 

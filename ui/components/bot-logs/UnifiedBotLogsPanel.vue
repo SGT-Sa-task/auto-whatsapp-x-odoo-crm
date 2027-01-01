@@ -12,6 +12,8 @@ const {
   streamQuery,
   levelFilter,
   autoScroll,
+  debugEnabled,
+  hiddenDebugCount,
   isRefreshing,
   nowMs,
   highlightedEntryId,
@@ -46,11 +48,14 @@ const {
       :level-filter="levelFilter"
       :stream-query="streamQuery"
       :auto-scroll="autoScroll"
+      :debug-enabled="debugEnabled"
+      :hidden-debug-count="hiddenDebugCount"
       :is-refreshing="isRefreshing"
       :highlighted-entry-id="highlightedEntryId"
       @update:level-filter="levelFilter = $event"
       @update:stream-query="streamQuery = $event"
       @update:auto-scroll="autoScroll = $event"
+      @update:debug-enabled="debugEnabled = $event"
       @clear="clearCurrentChannel"
       @refresh="refreshStatus"
     />

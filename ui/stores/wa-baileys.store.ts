@@ -14,10 +14,12 @@ import {
   type AppError,
   type UnlistenFn,
 } from "@/types/ipc.types";
+import type { BotLogTier } from "@/types/unified-logs.types";
 import type {
   WaBaileysConnectionStatus,
   WaBaileysEvent,
   WaBaileysIncomingMessage,
+  WaBaileysLogEntry,
 } from "@/types/wa-baileys.types";
 
 const MAX_MESSAGES = 200;
@@ -34,7 +36,9 @@ export const useWaBaileysStore = defineStore("wa_baileys", () => {
   const qrDataUrl = ref<string | null>(null);
   const messages = ref<WaBaileysIncomingMessage[]>([]);
   const logs = ref<string[]>([]);
+  const logEntries = ref<WaBaileysLogEntry[]>([]);
   const isBusy = ref(false);
+  let logSeq = 0;
   const lastError = ref<AppError | null>(null);
   const errorMessage = ref("");
   const infoMessage = ref("");
@@ -74,24 +78,50 @@ export const useWaBaileysStore = defineStore("wa_baileys", () => {
     qrDataUrl.value = null;
   }
 
-  function pushLog(line: string): void {
+  function pushLog(
+    line: string,
+    level: "INFO" | "WARN" | "ERROR" = "INFO",
+    tier: BotLogTier = "normal",
+    message?: string,
+  ): void {
     logs.value.unshift(line);
     if (logs.value.length > MAX_LOGS) {
       logs.value.length = MAX_LOGS;
+    }
+    const cleanMessage = message ?? line.replace(/^\[(INFO|WARN|ERROR)\]\s*/i, "");
+    logEntries.value.unshift({
+      id: `wa-${Date.now()}-${++logSeq}`,
+      level,
+      tier,
+      message: cleanMessage,
+      timestampMs: Date.now(),
+    });
+    if (logEntries.value.length > MAX_LOGS) {
+      logEntries.value.length = MAX_LOGS;
     }
   }
 
   function handleEvent(event: WaBaileysEvent): void {
     switch (event.type) {
       case "ready":
-        pushLog(`[INFO] sidecar ready (mode=${event.mode})`);
+        pushLog(
+          `[INFO] Tiến trình WhatsApp đã sẵn sàng (chế độ chỉ đọc).`,
+          "INFO",
+          "debug",
+          `Tiến trình WhatsApp đã sẵn sàng (chế độ chỉ đọc).`,
+        );
         break;
       case "qr":
         activeAccountId.value = event.accountId || activeAccountId.value;
         status.value = "connecting";
         disconnectReason.value = null;
         void renderQr(event.qr);
-        pushLog(`[INFO] Đã nhận mã QR cho tài khoản '${event.accountId}'`);
+        pushLog(
+          `[INFO] Em đã nhận mã QR cho tài khoản '${event.accountId}', anh/chị quét giúp em nhé.`,
+          "INFO",
+          "normal",
+          `Em đã nhận mã QR cho tài khoản '${event.accountId}', anh/chị quét giúp em nhé.`,
+        );
         break;
       case "connection":
         if (event.accountId) {
@@ -114,9 +144,23 @@ export const useWaBaileysStore = defineStore("wa_baileys", () => {
           savedAccountId.value = null;
           infoMessage.value = "Tài khoản đã đăng xuất.";
         }
-        pushLog(
-          `[INFO] connection=${event.status}${event.reason ? ` (${event.reason})` : ""}`,
-        );
+        {
+          const connTier: BotLogTier =
+            event.status === "open" || event.status === "close"
+              ? "milestone"
+              : "normal";
+          const connMsg =
+            event.status === "open"
+              ? `Em đã kết nối WhatsApp thành công${event.phone ? ` (${event.phone})` : ""} rồi ạ.`
+              : event.status === "connecting"
+                ? "Em đang kết nối tới WhatsApp..."
+                : event.reason === "logged_out"
+                  ? "Em đã đăng xuất tài khoản WhatsApp rồi ạ."
+                  : event.reason === "closed"
+                    ? "Em đã ngắt kết nối WhatsApp (vẫn giữ phiên đăng nhập)."
+                    : `Kết nối WhatsApp đã đóng${event.reason ? ` (${event.reason})` : ""}.`;
+          pushLog(`[INFO] ${connMsg}`, "INFO", connTier, connMsg);
+        }
         break;
       case "incoming_message":
         messages.value.unshift(event);
@@ -125,11 +169,19 @@ export const useWaBaileysStore = defineStore("wa_baileys", () => {
         }
         break;
       case "log":
-        pushLog(`[${event.level}] ${event.message}`);
+        pushLog(
+          `[${event.level}] ${event.message}`,
+          event.level,
+          event.tier ??
+            (event.level === "WARN" || event.level === "ERROR"
+              ? "milestone"
+              : "normal"),
+          event.message,
+        );
         break;
       case "error":
         setError({ kind: "Other", message: event.message });
-        pushLog(`[ERROR] ${event.message}`);
+        pushLog(`[ERROR] ${event.message}`, "ERROR", "milestone", event.message);
         break;
       default:
         break;
@@ -249,6 +301,7 @@ export const useWaBaileysStore = defineStore("wa_baileys", () => {
 
   function clearLogs(): void {
     logs.value = [];
+    logEntries.value = [];
   }
 
   return {
@@ -262,6 +315,7 @@ export const useWaBaileysStore = defineStore("wa_baileys", () => {
     qrDataUrl,
     messages,
     logs,
+    logEntries,
     isBusy,
     lastError,
     errorMessage,

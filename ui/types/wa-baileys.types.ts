@@ -1,3 +1,5 @@
+import type { BotLogTier } from "./unified-logs.types";
+
 export type WaBaileysConnectionStatus =
   | "idle"
   | "connecting"
@@ -48,5 +50,18 @@ export type WaBaileysEvent =
       phone?: string;
     }
   | { type: "logout_result"; id?: string; ok: boolean; error?: string }
-  | { type: "log"; level: "INFO" | "WARN" | "ERROR"; message: string }
+  | {
+      type: "log";
+      level: "INFO" | "WARN" | "ERROR";
+      tier?: BotLogTier;
+      message: string;
+    }
   | { type: "error"; id?: string; message: string };
+
+export interface WaBaileysLogEntry {
+  id: string;
+  level: "INFO" | "WARN" | "ERROR";
+  tier: BotLogTier;
+  message: string;
+  timestampMs: number;
+}

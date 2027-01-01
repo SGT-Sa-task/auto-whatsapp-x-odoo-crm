@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::models::LogTier;
+
 /// Persisted configuration for FB Auto Share (single fanpage + single profile).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -72,6 +74,8 @@ pub struct FbShareEvent {
     pub profile_id: String,
     pub kind: String,
     pub level: String,
+    #[serde(default)]
+    pub tier: LogTier,
     pub message: String,
     pub is_duplicate: Option<bool>,
     pub timestamp: String,

@@ -1,3 +1,4 @@
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { isTauriRuntime } from "@/services/plugins/tauri";
 import {
   useAutoCrmDealStore,
@@ -24,19 +25,13 @@ import {
   getChannelById,
   groupLogsByDate,
   isAlertLevel,
+  isVisibleInMainChannel,
   normalizeLevel,
+  normalizeTier,
   parseTimestampToMs,
-  parseWaBaileysLine,
 } from "@/utils/unified-logs.utils";
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 
 const MAX_UNIFIED_LOGS = 400;
-
-interface MirroredWaLog {
-  id: string;
-  line: string;
-  timestampMs: number;
-}
 
 export function useUnifiedBotLogs() {
   const autoCrmStore = useAutoCrmDealStore();
@@ -50,6 +45,8 @@ export function useUnifiedBotLogs() {
   const streamQuery = ref("");
   const levelFilter = ref<BotLogLevelFilter>("ALL");
   const autoScroll = ref(true);
+  // Dev builds enable debug logs by default; production builds hide them unless toggled on.
+  const debugEnabled = ref<boolean>(import.meta.env.DEV);
   const isRefreshing = ref(false);
   const nowMs = ref(Date.now());
   const highlightedEntryId = ref<string | null>(null);
@@ -59,62 +56,6 @@ export function useUnifiedBotLogs() {
    * does not wipe the legacy log cards in individual feature views.
    */
   const clearedBefore = ref<Partial<Record<BotChannelId, number>>>({});
-
-  // Mirror string-only WA Baileys logs with stable timestamps.
-  const mirroredWaLogs = ref<MirroredWaLog[]>([]);
-  let waSeq = 0;
-
-  function syncWaLogs(lines: string[]): void {
-    if (lines.length === 0) {
-      mirroredWaLogs.value = [];
-      return;
-    }
-
-    const prev = mirroredWaLogs.value;
-    if (prev.length === 0) {
-      const seedBase = Date.now();
-      mirroredWaLogs.value = lines.map((line, idx) => ({
-        id: `wa-${++waSeq}`,
-        line,
-        timestampMs: seedBase - idx * 1000,
-      }));
-      return;
-    }
-
-    // Find how many new lines were unshifted at the head of `lines`.
-    const headLine = prev[0]?.line;
-    let addedCount = 0;
-    if (headLine !== undefined) {
-      const matchIdx = lines.indexOf(headLine);
-      if (matchIdx > 0) {
-        addedCount = matchIdx;
-      } else if (matchIdx === -1) {
-        addedCount = lines.length;
-      }
-    }
-
-    if (addedCount === 0 && lines.length === prev.length) {
-      return;
-    }
-
-    const now = Date.now();
-    const prepended: MirroredWaLog[] = lines
-      .slice(0, addedCount)
-      .map((line, idx) => ({
-        id: `wa-${++waSeq}`,
-        line,
-        timestampMs: now - (addedCount - 1 - idx),
-      }));
-
-    const kept = prev.slice(0, Math.max(0, lines.length - addedCount));
-    mirroredWaLogs.value = [...prepended, ...kept].slice(0, lines.length);
-  }
-
-  watch(
-    () => waBaileysStore.logs.slice(),
-    (lines) => syncWaLogs(lines),
-    { immediate: true },
-  );
 
   let tickTimer: ReturnType<typeof setInterval> | null = null;
   let highlightTimer: ReturnType<typeof setTimeout> | null = null;
@@ -174,10 +115,11 @@ export function useUnifiedBotLogs() {
     const entries: UnifiedLogEntry[] = [];
 
     // 1. Bot: CRM & WhatsApp (Auto CRM Lead Deal + WA Baileys)
-    const crmWaMeta = BOT_META_MAP["crm_wa"];
+    const crmWaMeta = BOT_META_MAP.crm_wa;
     for (const item of autoCrmStore.logs) {
       const ts = parseTimestampToMs(item.timestamp, fallbackNow);
       if (!isVisibleAfterClear("crm_wa", ts)) continue;
+      const level = normalizeLevel(item.level);
       entries.push({
         id: `crm-${item.id}`,
         botId: "crm_wa",
@@ -185,7 +127,8 @@ export function useUnifiedBotLogs() {
         avatarCode: crmWaMeta.avatarCode,
         avatarBgClass: crmWaMeta.avatarBgClass,
         sourceTag: "CRM",
-        level: normalizeLevel(item.level),
+        level,
+        tier: normalizeTier(item.tier, level),
         message: item.message,
         timestampMs: ts,
         timeLabel: formatTimeLabel(ts),
@@ -194,9 +137,9 @@ export function useUnifiedBotLogs() {
       });
     }
 
-    for (const item of mirroredWaLogs.value) {
+    for (const item of waBaileysStore.logEntries) {
       if (!isVisibleAfterClear("crm_wa", item.timestampMs)) continue;
-      const parsed = parseWaBaileysLine(item.line);
+      const level = normalizeLevel(item.level);
       entries.push({
         id: item.id,
         botId: "crm_wa",
@@ -204,8 +147,9 @@ export function useUnifiedBotLogs() {
         avatarCode: crmWaMeta.avatarCode,
         avatarBgClass: crmWaMeta.avatarBgClass,
         sourceTag: "WA",
-        level: parsed.level,
-        message: parsed.message,
+        level,
+        tier: normalizeTier(item.tier, level),
+        message: item.message,
         timestampMs: item.timestampMs,
         timeLabel: formatTimeLabel(item.timestampMs),
         dateKey: formatDateKey(item.timestampMs),
@@ -221,10 +165,9 @@ export function useUnifiedBotLogs() {
       const ts = parseTimestampToMs(ev.timestamp, fallbackNow);
       if (!isVisibleAfterClear("facebook", ts)) return;
       const metadata: BotLogMetadataChip[] = [];
-      if (ev.profileId)
-        metadata.push({ label: "PROFILE", value: ev.profileId });
-      if (ev.kind && ev.kind !== "log")
-        metadata.push({ label: "EVENT", value: ev.kind });
+      if (ev.profileId) metadata.push({ label: "PROFILE", value: ev.profileId });
+      if (ev.kind && ev.kind !== "log") metadata.push({ label: "EVENT", value: ev.kind });
+      const level = normalizeLevel(ev.level, ev.kind);
       entries.push({
         id: `fb-${ev.timestamp}-${idx}`,
         botId: "facebook",
@@ -232,7 +175,8 @@ export function useUnifiedBotLogs() {
         avatarCode: fbMeta.avatarCode,
         avatarBgClass: fbMeta.avatarBgClass,
         sourceTag: "FB",
-        level: normalizeLevel(ev.level, ev.kind),
+        level,
+        tier: normalizeTier(ev.tier, level),
         message: ev.message,
         timestampMs: ts,
         timeLabel: formatTimeLabel(ts),
@@ -245,8 +189,8 @@ export function useUnifiedBotLogs() {
       const ts = parseTimestampToMs(ev.timestamp, fallbackNow);
       if (!isVisibleAfterClear("facebook", ts)) return;
       const metadata: BotLogMetadataChip[] = [];
-      if (ev.task_id !== null)
-        metadata.push({ label: "TASK", value: `#${ev.task_id}` });
+      if (ev.task_id !== null) metadata.push({ label: "TASK", value: `#${ev.task_id}` });
+      const level = normalizeLevel(ev.level);
       entries.push({
         id: `cmt-${ev.timestamp}-${ev.task_id ?? "none"}-${idx}`,
         botId: "facebook",
@@ -254,7 +198,8 @@ export function useUnifiedBotLogs() {
         avatarCode: fbMeta.avatarCode,
         avatarBgClass: fbMeta.avatarBgClass,
         sourceTag: "CMT",
-        level: normalizeLevel(ev.level),
+        level,
+        tier: normalizeTier(ev.tier, level),
         message: ev.message,
         timestampMs: ts,
         timeLabel: formatTimeLabel(ts),
@@ -269,12 +214,12 @@ export function useUnifiedBotLogs() {
       const ts = parseTimestampToMs(ev.timestamp, fallbackNow);
       if (!isVisibleAfterClear("chrome", ts)) return;
       const metadata: BotLogMetadataChip[] = [];
-      if (ev.profileId)
-        metadata.push({ label: "PROFILE", value: ev.profileId });
+      if (ev.profileId) metadata.push({ label: "PROFILE", value: ev.profileId });
       if (ev.eventType && ev.eventType !== "log") {
         metadata.push({ label: "EVENT", value: ev.eventType });
       }
       if (ev.reason) metadata.push({ label: "REASON", value: ev.reason });
+      const level = normalizeLevel(ev.level, ev.eventType);
       entries.push({
         id: `chrome-${ev.timestamp}-${ev.profileId}-${idx}`,
         botId: "chrome",
@@ -282,7 +227,8 @@ export function useUnifiedBotLogs() {
         avatarCode: chromeMeta.avatarCode,
         avatarBgClass: chromeMeta.avatarBgClass,
         sourceTag: "CHROME",
-        level: normalizeLevel(ev.level, ev.eventType),
+        level,
+        tier: normalizeTier(ev.tier, level),
         message: ev.message,
         timestampMs: ts,
         timeLabel: formatTimeLabel(ts),
@@ -310,9 +256,7 @@ export function useUnifiedBotLogs() {
           subtitle: `Profile: ${pausedProfile.name}`,
         };
       }
-      const runningProfile = chromeStore.profiles.find(
-        (p) => p.status === "running",
-      );
+      const runningProfile = chromeStore.profiles.find((p) => p.status === "running");
       if (runningProfile) {
         return {
           statusPill: "RUNNING",
@@ -326,19 +270,13 @@ export function useUnifiedBotLogs() {
     }
 
     if (channelId === "facebook") {
-      if (
-        sgtCommentStore.snapshot.state === "paused_for_human" ||
-        fbShareStore.isPaused
-      ) {
+      if (sgtCommentStore.snapshot.state === "paused_for_human" || fbShareStore.isPaused) {
         return {
           statusPill: "PAUSED_FOR_HUMAN",
           subtitle: "FB Auto Share + Auto Comment",
         };
       }
-      if (
-        sgtCommentStore.snapshot.state === "running" ||
-        fbShareStore.isRunning
-      ) {
+      if (sgtCommentStore.snapshot.state === "running" || fbShareStore.isRunning) {
         return {
           statusPill: "RUNNING",
           subtitle: "FB Auto Share + Auto Comment",
@@ -373,31 +311,37 @@ export function useUnifiedBotLogs() {
 
     return {
       statusPill: null,
-      subtitle: "3 bots",
+      subtitle: "Milestones & alerts only",
     };
+  }
+
+  function scopedEntriesForChannel(channelId: BotChannelId): UnifiedLogEntry[] {
+    if (channelId === "all") {
+      return allEntries.value.filter(isVisibleInMainChannel);
+    }
+    return allEntries.value.filter((entry) => {
+      if (entry.botId !== channelId) return false;
+      if (!debugEnabled.value && entry.tier === "debug") return false;
+      return true;
+    });
   }
 
   const channels = computed<BotChannelSummary[]>(() => {
     const query = channelQuery.value.trim().toLowerCase();
 
     return BOT_CHANNELS.map((meta) => {
-      const scoped =
-        meta.id === "all"
-          ? allEntries.value
-          : allEntries.value.filter((entry) => entry.botId === meta.id);
+      const scoped = scopedEntriesForChannel(meta.id);
       const latest = scoped[0];
-      const alertCount = scoped.filter((entry) =>
-        isAlertLevel(entry.level),
-      ).length;
+      const alertCount = scoped.filter((entry) => isAlertLevel(entry.level)).length;
       const { statusPill, subtitle } = resolveChannelStatus(meta.id);
-      const lastTimeLabel = latest
-        ? formatShortTimeLabel(latest.timestampMs)
-        : "--:--";
+      const lastTimeLabel = latest ? formatShortTimeLabel(latest.timestampMs) : "--:--";
       const lastMessage = latest
         ? meta.id === "all"
           ? `[${latest.sourceTag}] ${latest.message}`
           : latest.message
-        : meta.description;
+        : meta.id === "all"
+          ? "Chưa có milestone / cảnh báo"
+          : meta.description;
 
       const statusSubtitle = latest
         ? `${subtitle} · Last event ${latest.timeLabel}`
@@ -443,10 +387,14 @@ export function useUnifiedBotLogs() {
     };
   });
 
-  const totalInChannel = computed<number>(() => {
-    if (activeChannelId.value === "all") return allEntries.value.length;
+  const totalInChannel = computed<number>(
+    () => scopedEntriesForChannel(activeChannelId.value).length,
+  );
+
+  const hiddenDebugCount = computed<number>(() => {
+    if (activeChannelId.value === "all" || debugEnabled.value) return 0;
     return allEntries.value.filter(
-      (entry) => entry.botId === activeChannelId.value,
+      (entry) => entry.botId === activeChannelId.value && entry.tier === "debug",
     ).length;
   });
 
@@ -455,6 +403,7 @@ export function useUnifiedBotLogs() {
       channelId: activeChannelId.value,
       levelFilter: levelFilter.value,
       query: streamQuery.value,
+      debugEnabled: debugEnabled.value,
     }),
   );
 
@@ -466,9 +415,7 @@ export function useUnifiedBotLogs() {
     const scoped =
       activeChannelId.value === "all"
         ? allEntries.value
-        : allEntries.value.filter(
-            (entry) => entry.botId === activeChannelId.value,
-          );
+        : allEntries.value.filter((entry) => entry.botId === activeChannelId.value);
     return scoped.filter((entry) => isAlertLevel(entry.level)).slice(0, 40);
   });
 
@@ -510,6 +457,8 @@ export function useUnifiedBotLogs() {
     streamQuery,
     levelFilter,
     autoScroll,
+    debugEnabled,
+    hiddenDebugCount,
     isRefreshing,
     nowMs,
     highlightedEntryId,

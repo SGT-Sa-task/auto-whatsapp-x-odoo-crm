@@ -19,6 +19,8 @@ export interface Props {
   levelFilter: BotLogLevelFilter;
   streamQuery: string;
   autoScroll: boolean;
+  debugEnabled: boolean;
+  hiddenDebugCount: number;
   isRefreshing: boolean;
   highlightedEntryId: string | null;
 }
@@ -29,6 +31,7 @@ const emit = defineEmits<{
   "update:levelFilter": [value: BotLogLevelFilter];
   "update:streamQuery": [value: string];
   "update:autoScroll": [value: boolean];
+  "update:debugEnabled": [value: boolean];
   clear: [];
   refresh: [];
 }>();
@@ -112,7 +115,28 @@ function getStatusPillClass(status: string): string {
         </div>
       </div>
 
-      <div class="flex items-center gap-1.5 shrink-0">
+      <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+        <button
+          v-if="props.activeChannel.id !== 'all'"
+          type="button"
+          :class="[
+            'px-2.5 py-1 rounded-sm border border-black font-mono text-[10px] uppercase font-medium cursor-pointer transition-colors duration-150 active:translate-y-0.5',
+            props.debugEnabled
+              ? 'bg-black text-white hover:bg-neutral-800'
+              : 'bg-white text-black hover:bg-neutral-100',
+          ]"
+          :title="
+            props.hiddenDebugCount > 0
+              ? `${props.hiddenDebugCount} debug log(s) hidden`
+              : 'Toggle debug-tier logs'
+          "
+          @click="emit('update:debugEnabled', !props.debugEnabled)"
+        >
+          Debug: {{ props.debugEnabled ? "ON" : "OFF" }}
+          <span v-if="!props.debugEnabled && props.hiddenDebugCount > 0">
+            ({{ props.hiddenDebugCount }})
+          </span>
+        </button>
         <button
           type="button"
           :class="[
@@ -158,7 +182,12 @@ function getStatusPillClass(status: string): string {
           Chưa có dòng log nào khớp bộ lọc
         </p>
         <p class="m-0 text-xs font-mono text-neutral-500 max-w-sm">
-          Log mới từ CRM &amp; WhatsApp, Facebook Bot hoặc Chrome Sidecar sẽ xuất hiện tại đây theo dạng message.
+          <template v-if="props.activeChannel.id === 'all'">
+            Chưa có sự kiện quan trọng (milestone / cảnh báo). Chọn từng bot bên trái để xem log chi tiết.
+          </template>
+          <template v-else>
+            Log mới từ {{ props.activeChannel.name }} sẽ xuất hiện tại đây theo dạng message.
+          </template>
         </p>
       </div>
 
@@ -209,6 +238,18 @@ function getStatusPillClass(status: string): string {
                   ]"
                 >
                   {{ entry.level }}
+                </span>
+                <span
+                  v-if="entry.tier === 'debug'"
+                  class="px-1 py-0.5 bg-neutral-200 border border-black/30 rounded-sm font-mono text-[10px] uppercase text-neutral-700"
+                >
+                  DEBUG
+                </span>
+                <span
+                  v-else-if="entry.tier === 'milestone' && props.activeChannel.id !== 'all'"
+                  class="px-1 py-0.5 bg-black text-white border border-black rounded-sm font-mono text-[10px] uppercase"
+                >
+                  MILESTONE
                 </span>
                 <span class="font-mono text-[10px] text-neutral-500">
                   {{ entry.timeLabel }}

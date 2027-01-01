@@ -51,6 +51,7 @@ export const useSgtCommentStore = defineStore("sgt-comment", () => {
       } else if (event.kind === "log") {
         logs.value.unshift({
           level: event.level,
+          tier: event.tier,
           message: event.message,
           task_id: event.task_id,
           timestamp: event.timestamp,

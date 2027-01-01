@@ -1,3 +1,5 @@
+import type { BotLogTier } from "./unified-logs.types";
+
 export interface FbShareConfig {
   fanpageUrl: string;
   profileId: string;
@@ -34,6 +36,7 @@ export interface FbShareEvent {
   profileId: string;
   kind: string;
   level: string;
+  tier?: BotLogTier;
   message: string;
   isDuplicate: boolean | null;
   timestamp: string;

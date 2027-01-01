@@ -1,3 +1,5 @@
+import type { BotLogTier } from "./unified-logs.types";
+
 export type ChromeProfileStatus =
   | "idle"
   | "running"
@@ -41,6 +43,7 @@ export interface ChromePlaywrightEvent {
   profileId: string;
   eventType: string;
   level: string;
+  tier?: BotLogTier;
   message: string;
   url: string | null;
   reason: string | null;

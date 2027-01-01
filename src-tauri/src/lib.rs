@@ -22,8 +22,10 @@ use tauri::{
 use crate::{
     commands::system::open_folder_in_os,
     core::{
-        chrome_sidecar::ChromeSidecarManager, logger::log_shell,
-        odoo_auth::load_odoo_auth_config, paths::AppPaths,
+        chrome_sidecar::ChromeSidecarManager,
+        logger::{init_dev_tracing, log_shell},
+        odoo_auth::load_odoo_auth_config,
+        paths::AppPaths,
         sgt_comment_orchestrator::SgtCommentOrchestrator,
         wa_baileys_sidecar::{
             default_wa_baileys_auth_dir, find_saved_wa_baileys_account, WaBaileysSidecarManager,
@@ -63,6 +65,13 @@ pub fn run() {
             paths
                 .ensure_dirs()
                 .map_err(|e| Error::new(ErrorKind::Other, e))?;
+
+            init_dev_tracing(&paths.logs_dir);
+            tracing::info!(
+                dev_mode = paths.dev_mode,
+                logs_dir = %paths.logs_dir.display(),
+                "Application started"
+            );
 
             log_shell(
                 &paths.logs_dir,

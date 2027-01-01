@@ -1,3 +1,5 @@
+import type { BotLogTier } from "./unified-logs.types";
+
 export type RunState = "idle" | "running" | "paused_for_human" | "stopping";
 
 export interface RunSnapshot {
@@ -82,6 +84,7 @@ export type SgtCommentEvent =
   | {
       kind: "log";
       level: string;
+      tier?: BotLogTier;
       message: string;
       task_id: number | null;
       timestamp: string;
@@ -92,6 +95,7 @@ export type SgtCommentEvent =
 
 export interface SgtCommentLogEntry {
   level: string;
+  tier?: BotLogTier;
   message: string;
   task_id: number | null;
   timestamp: string;

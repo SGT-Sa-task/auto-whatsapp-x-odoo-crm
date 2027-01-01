@@ -193,9 +193,10 @@ pub fn fetch_task_contents(
         json!([[task_id]]),
         json!({ "limit": limit }),
     )?;
-    println!(
-        "res = {}",
-        serde_json::to_string_pretty(&res).unwrap_or_default()
+    tracing::debug!(
+        task_id,
+        payload = %serde_json::to_string(&res).unwrap_or_default(),
+        "Fetched sgt_comment_contents"
     );
     Ok(parse_contents_response(&res))
 }

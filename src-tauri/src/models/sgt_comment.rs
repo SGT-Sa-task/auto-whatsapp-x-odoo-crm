@@ -2,6 +2,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::models::LogTier;
+
 pub const SGT_COMMENT_SCHEMA_VERSION: u32 = 1;
 pub const MAX_RUN_HISTORY_ENTRIES: usize = 500;
 pub const MAX_RUN_HISTORY_DAYS: i64 = 15;
@@ -199,6 +201,8 @@ pub enum SgtCommentEvent {
     },
     Log {
         level: String,
+        #[serde(default)]
+        tier: LogTier,
         message: String,
         task_id: Option<i64>,
         timestamp: String,

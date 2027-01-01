@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::models::LogTier;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChromeProfile {
@@ -41,6 +43,8 @@ pub struct ChromePlaywrightEvent {
     pub profile_id: String,
     pub event_type: String,
     pub level: String,
+    #[serde(default)]
+    pub tier: LogTier,
     pub message: String,
     pub url: Option<String>,
     pub reason: Option<String>,

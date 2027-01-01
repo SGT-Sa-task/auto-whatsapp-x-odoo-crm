@@ -6,6 +6,8 @@ export type BotLogSourceTag = "CRM" | "WA" | "FB" | "CMT" | "CHROME";
 
 export type BotLogLevel = "INFO" | "WARN" | "ERROR" | "PAUSED";
 
+export type BotLogTier = "milestone" | "normal" | "debug";
+
 export type BotLogLevelFilter = "ALL" | "INFO" | "WARN" | "ERROR";
 
 export interface BotLogMetadataChip {
@@ -30,6 +32,7 @@ export interface UnifiedLogEntry {
   avatarBgClass: string;
   sourceTag: BotLogSourceTag;
   level: BotLogLevel;
+  tier: BotLogTier;
   message: string;
   timestampMs: number;
   timeLabel: string;
@@ -60,4 +63,5 @@ export interface UnifiedLogFilterOptions {
   channelId: BotChannelId;
   levelFilter: BotLogLevelFilter;
   query: string;
+  debugEnabled: boolean;
 }

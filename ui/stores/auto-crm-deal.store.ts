@@ -8,6 +8,7 @@ import type {
   AutoCrmLogItem,
   MockCrmLeadDeal,
 } from "@/types/auto-crm-deal.types";
+import type { BotLogTier } from "@/types/unified-logs.types";
 
 function createDefaultMockDeal(): MockCrmLeadDeal {
   return {
@@ -51,11 +52,18 @@ export const useAutoCrmDealStore = defineStore("autoCrmDeal", () => {
       null,
   );
 
-  function addLog(level: "INFO" | "WARN" | "ERROR", message: string): void {
+  function addLog(
+    level: "INFO" | "WARN" | "ERROR",
+    message: string,
+    tier?: BotLogTier,
+  ): void {
+    const resolvedTier: BotLogTier =
+      tier ?? (level === "WARN" || level === "ERROR" ? "milestone" : "normal");
     logs.value = [
       {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         level,
+        tier: resolvedTier,
         message,
         timestamp: new Date().toLocaleTimeString(),
       },
@@ -85,13 +93,13 @@ export const useAutoCrmDealStore = defineStore("autoCrmDeal", () => {
     isOpeningLogin.value = true;
     try {
       await autoCrmWaOpenLogin(profileId);
-      const msg = `Đã mở WhatsApp Web bằng profile "${profileName}". Hãy quét QR nếu chưa đăng nhập.`;
+      const msg = `Em đã mở WhatsApp Web bằng hồ sơ "${profileName}". Anh/chị quét mã QR nếu chưa đăng nhập nhé.`;
       successMessage.value = msg;
       addLog("INFO", msg);
     } catch (err) {
       const msg = formatError(err);
       errorMessage.value = msg;
-      addLog("ERROR", `Mở WhatsApp Web thất bại: ${msg}`);
+      addLog("ERROR", `Em chưa mở được WhatsApp Web ạ: ${msg}`);
     } finally {
       isOpeningLogin.value = false;
     }
@@ -126,7 +134,7 @@ export const useAutoCrmDealStore = defineStore("autoCrmDeal", () => {
     deal.lastError = null;
     addLog(
       "INFO",
-      `Đang gửi WhatsApp tới ${deal.phone} (profile: ${profileName})...`,
+      `Em đang gửi tin nhắn WhatsApp tới số ${deal.phone} bằng hồ sơ "${profileName}"...`,
     );
 
     try {
@@ -140,21 +148,24 @@ export const useAutoCrmDealStore = defineStore("autoCrmDeal", () => {
       if (res.status === "sent") {
         deal.waStatus = "sent";
         deal.lastSentAt = new Date().toLocaleTimeString();
-        const msg = `Đã gửi thành công tới ${res.normalizedPhone ?? deal.phone}.`;
+        const msg = `Em đã gửi tin nhắn tới tài khoản ${res.normalizedPhone ?? deal.phone} rồi ạ.`;
         successMessage.value = msg;
-        addLog("INFO", msg);
+        addLog("INFO", msg, "milestone");
       } else {
         deal.waStatus = "error";
         deal.lastError = res.error ?? res.errorCode ?? "Gửi thất bại";
         errorMessage.value = deal.lastError;
-        addLog("ERROR", `[${res.errorCode ?? "error"}] ${deal.lastError}`);
+        addLog(
+          "ERROR",
+          `Em chưa gửi được tin nhắn tới ${deal.phone} (${res.errorCode ?? "lỗi"}): ${deal.lastError}`,
+        );
       }
     } catch (err) {
       const msg = formatError(err);
       deal.waStatus = "error";
       deal.lastError = msg;
       errorMessage.value = msg;
-      addLog("ERROR", msg);
+      addLog("ERROR", `Em gặp lỗi khi gửi tin nhắn tới ${deal.phone}: ${msg}`);
     } finally {
       isSending.value = false;
     }

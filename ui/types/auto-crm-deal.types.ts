@@ -1,3 +1,5 @@
+import type { BotLogTier } from "./unified-logs.types";
+
 export type WaDealStatus = "pending" | "sending" | "sent" | "error";
 
 export interface MockCrmLeadDeal {
@@ -29,6 +31,7 @@ export interface WaSendTextResult {
 export interface AutoCrmLogItem {
   id: string;
   level: "INFO" | "WARN" | "ERROR";
+  tier?: BotLogTier;
   message: string;
   timestamp: string;
 }

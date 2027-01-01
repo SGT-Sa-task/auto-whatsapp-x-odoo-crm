@@ -4,8 +4,11 @@ use tauri::{AppHandle, Emitter, State};
 use crate::{
     core::{chrome_profile_store, chrome_sidecar::TaskLane, fb_share_store, logger::log_shell},
     error::AppResult,
-    models::fb_share::{
-        FbShareConfig, FbShareEvent, FbShareHistoryItem, FbShareRunOutcome, FbShareStoreData,
+    models::{
+        fb_share::{
+            FbShareConfig, FbShareEvent, FbShareHistoryItem, FbShareRunOutcome, FbShareStoreData,
+        },
+        LogTier,
     },
     state::AppState,
 };
@@ -17,6 +20,7 @@ fn emit_share_event(
     profile_id: &str,
     kind: &str,
     level: &str,
+    tier: LogTier,
     message: &str,
     is_duplicate: Option<bool>,
 ) {
@@ -26,6 +30,7 @@ fn emit_share_event(
             profile_id: profile_id.to_string(),
             kind: kind.to_string(),
             level: level.to_string(),
+            tier,
             message: message.to_string(),
             is_duplicate,
             timestamp: Utc::now().to_rfc3339(),
@@ -85,13 +90,17 @@ pub async fn fb_share_run_latest(
 
     sidecar.reset_fb_share_cancel();
 
-    let start_msg = format!("Bắt đầu mở Fanpage: {fanpage_url} (profile={})", profile.id);
+    let start_msg = format!(
+        "Em bắt đầu mở Fanpage {fanpage_url} bằng hồ sơ {} nhé.",
+        profile.id
+    );
     log_shell(&logs_dir, "INFO", &format!("[fb-share] {start_msg}"));
     emit_share_event(
         &app,
         &profile.id,
         "started",
         "INFO",
+        LogTier::Normal,
         &start_msg,
         None,
     );
@@ -102,16 +111,34 @@ pub async fn fb_share_run_latest(
             "FB Auto Share",
             || sidecar.is_fb_share_cancelled(),
             |holder| {
-                let msg = format!("Đang xếp hàng đợi tác vụ Facebook '{holder}' hoàn tất...");
+                let msg = format!(
+                    "Em đang xếp hàng chờ tác vụ Facebook '{holder}' chạy xong..."
+                );
                 log_shell(&logs_dir, "INFO", &format!("[fb-share] {msg}"));
-                emit_share_event(&app_clone, &profile.id, "waiting_queue", "INFO", &msg, None);
+                emit_share_event(
+                    &app_clone,
+                    &profile.id,
+                    "waiting_queue",
+                    "INFO",
+                    LogTier::Normal,
+                    &msg,
+                    None,
+                );
             },
         ) {
             Some(g) => g,
             None => {
-                let msg = "Đã hủy khi đang chờ hàng đợi Facebook.".to_string();
+                let msg = "Em đã hủy tác vụ khi đang chờ hàng đợi Facebook.".to_string();
                 log_shell(&logs_dir, "WARN", &format!("[fb-share] {msg}"));
-                emit_share_event(&app_clone, &profile.id, "completed", "WARN", &msg, None);
+                emit_share_event(
+                    &app_clone,
+                    &profile.id,
+                    "completed",
+                    "WARN",
+                    LogTier::Milestone,
+                    &msg,
+                    None,
+                );
                 return Ok(FbShareRunOutcome {
                     item: FbShareHistoryItem {
                         id: format!("share-{}", Utc::now().timestamp_millis()),
@@ -149,7 +176,15 @@ pub async fn fb_share_run_latest(
             2500,
             move |level, msg| {
                 log_shell(&logs_dir_for_log, level, &format!("[fb-share] {msg}"));
-                emit_share_event(&app_for_log, &profile_id_for_log, "log", level, msg, None);
+                emit_share_event(
+                    &app_for_log,
+                    &profile_id_for_log,
+                    "log",
+                    level,
+                    LogTier::from_level(level),
+                    msg,
+                    None,
+                );
             },
             move |reason| {
                 emit_share_event(
@@ -157,7 +192,8 @@ pub async fn fb_share_run_latest(
                     &profile_id_for_pause,
                     "paused_for_human",
                     "WARN",
-                    &format!("Tạm dừng chờ thao tác thủ công ({reason})"),
+                    LogTier::Milestone,
+                    &format!("Em đang tạm dừng chờ anh/chị thao tác thủ công ({reason})."),
                     None,
                 );
             },
@@ -174,6 +210,7 @@ pub async fn fb_share_run_latest(
                     &profile.id,
                     "completed",
                     "ERROR",
+                    LogTier::Milestone,
                     &err.to_string(),
                     None,
                 );
@@ -194,10 +231,18 @@ pub async fn fb_share_run_latest(
                 .or(result.post_key.as_deref())
                 .unwrap_or("bài viết này");
             let msg = format!(
-                "Cảnh báo trùng lặp: {label} đã có trong lịch sử share trước đó, nhưng hệ thống vẫn tiếp tục đăng/share."
+                "Lưu ý: bài {label} đã có trong lịch sử chia sẻ trước đó, em vẫn tiếp tục thực hiện ạ."
             );
             log_shell(&logs_dir, "WARN", &format!("[fb-share] {msg}"));
-            emit_share_event(&app_clone, &profile.id, "duplicate_warning", "WARN", &msg, Some(true));
+            emit_share_event(
+                &app_clone,
+                &profile.id,
+                "duplicate_warning",
+                "WARN",
+                LogTier::Milestone,
+                &msg,
+                Some(true),
+            );
             Some(msg)
         } else {
             None
@@ -234,11 +279,11 @@ pub async fn fb_share_run_latest(
         fb_share_store::record_history_item(&config_dir, item.clone())?;
 
         let done_msg = if item.status == "success" {
-            "Hoàn tất Like & Share công khai bài viết mới nhất.".to_string()
+            "Em đã thích và chia sẻ công khai bài viết mới nhất xong rồi ạ.".to_string()
         } else {
             item.error
                 .clone()
-                .unwrap_or_else(|| "Không thể hoàn tất chia sẻ bài viết.".to_string())
+                .unwrap_or_else(|| "Em chưa chia sẻ xong bài viết này ạ.".to_string())
         };
         let done_level = if item.status == "success" { "INFO" } else { "ERROR" };
         log_shell(&logs_dir, done_level, &format!("[fb-share] {done_msg}"));
@@ -247,6 +292,7 @@ pub async fn fb_share_run_latest(
             &profile.id,
             "completed",
             done_level,
+            LogTier::Milestone,
             &done_msg,
             Some(is_duplicate),
         );

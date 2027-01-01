@@ -17,7 +17,9 @@ use tauri::{AppHandle, Emitter};
 
 use crate::{
     core::{
-        chrome_profile_store, logger::log_shell, node_sidecar::resolve_node_sidecar_entry,
+        chrome_profile_store,
+        logger::{log_shell, sidecar_log_level},
+        node_sidecar::resolve_node_sidecar_entry,
         paths::AppPaths,
     },
     error::{AppError, AppResult},
@@ -26,6 +28,7 @@ use crate::{
         chrome_playwright::{ChromePlaywrightEvent, ChromeProfile, ChromeTaskConfig},
         fb_share::SidecarShareResult,
         sgt_comment::SidecarCommentResult,
+        LogTier,
     },
 };
 
@@ -538,7 +541,7 @@ impl ChromeSidecarManager {
             profile_id,
             "window_shown",
             "INFO",
-            "Đã đưa cửa sổ Chrome lên màn hình chính",
+            "Em đã đưa cửa sổ Chrome lên màn hình chính rồi ạ.",
             None,
             None,
             None,
@@ -568,7 +571,10 @@ impl ChromeSidecarManager {
             profile_id,
             "resumed",
             "INFO",
-            &format!("Resumed [{}] automation after manual check", lane.as_str()),
+            &format!(
+                "Em đã tiếp tục chạy tác vụ [{}] sau khi anh/chị kiểm tra.",
+                lane.as_str()
+            ),
             None,
             None,
             None,
@@ -609,7 +615,10 @@ impl ChromeSidecarManager {
                 profile_id,
                 "stopped",
                 "WARN",
-                &format!("Stopped [{}] task (Chrome stays open)", lane.as_str()),
+                &format!(
+                    "Em đã dừng tác vụ [{}] (cửa sổ Chrome vẫn giữ mở ạ).",
+                    lane.as_str()
+                ),
                 None,
                 Some("stopped".to_string()),
                 None,
@@ -639,7 +648,7 @@ impl ChromeSidecarManager {
                 profile_id,
                 "browser_closed",
                 "INFO",
-                "Closed Chrome browser",
+                "Em đã đóng trình duyệt Chrome rồi ạ.",
                 None,
                 Some("closed_by_app".to_string()),
                 None,
@@ -985,6 +994,16 @@ impl ChromeSidecarManager {
             if use_tsx {
                 cmd.arg("--import").arg("tsx");
             }
+            if std::env::var_os("LOG_LEVEL").is_none() {
+                cmd.env("LOG_LEVEL", sidecar_log_level());
+            }
+            tracing::debug!(
+                profile_id = %profile_id,
+                entry = %entry.display(),
+                use_tsx,
+                cwd = %sidecar_dir.display(),
+                "Spawning chrome-playwright sidecar"
+            );
             log_shell(
                 &paths.logs_dir,
                 "INFO",
@@ -1116,7 +1135,7 @@ impl ChromeSidecarManager {
                                     &pid,
                                     "paused_for_human",
                                     "WARN",
-                                    reason,
+                                    &format!("Em đang tạm dừng để anh/chị kiểm tra thủ công ({reason})."),
                                     url,
                                     Some(reason.to_string()),
                                     None,
@@ -1139,7 +1158,7 @@ impl ChromeSidecarManager {
                                     &pid,
                                     "browser_closed",
                                     "INFO",
-                                    "Chrome window closed",
+                                    "Cửa sổ Chrome đã được đóng lại ạ.",
                                     None,
                                     Some("closed_by_user".to_string()),
                                     None,
@@ -1177,11 +1196,19 @@ impl ChromeSidecarManager {
                             }
                             if let Some(ref app_h) = worker.app {
                                 let level = if ev_type == "error" { "ERROR" } else { "INFO" };
+                                let default_msg = match ev_type.as_str() {
+                                    "completed" => "Em đã hoàn thành tác vụ Chrome rồi ạ.",
+                                    "sgt_comment_result" => "Em đã nhận kết quả tác vụ bình luận.",
+                                    "fb_share_latest_result" => "Em đã nhận kết quả tác vụ chia sẻ Facebook.",
+                                    "wa_send_text_result" => "Em đã nhận kết quả gửi tin nhắn WhatsApp.",
+                                    "error" => "Em gặp sự cố khi chạy tác vụ Chrome ạ.",
+                                    _ => ev_type.as_str(),
+                                };
                                 let msg = val
                                     .get("message")
                                     .and_then(Value::as_str)
                                     .or_else(|| val.get("reason").and_then(Value::as_str))
-                                    .unwrap_or(&ev_type);
+                                    .unwrap_or(default_msg);
                                 let url = val.get("url").and_then(Value::as_str).map(String::from);
                                 let reason =
                                     val.get("reason").and_then(Value::as_str).map(String::from);
@@ -1205,8 +1232,14 @@ impl ChromeSidecarManager {
                         "browser_opened" | "window_shown" | "ready" => {
                             if let Some(ref app_h) = worker.app {
                                 let url = val.get("url").and_then(Value::as_str).map(String::from);
+                                let msg = match ev_type.as_str() {
+                                    "browser_opened" => "Em đã mở cửa sổ trình duyệt Chrome.",
+                                    "window_shown" => "Em đã đưa cửa sổ Chrome lên màn hình chính.",
+                                    "ready" => "Tiến trình Chrome đã sẵn sàng.",
+                                    _ => ev_type.as_str(),
+                                };
                                 emit_event(
-                                    app_h, &pid, &ev_type, "INFO", &ev_type, url, None, None,
+                                    app_h, &pid, &ev_type, "INFO", msg, url, None, None,
                                 );
                             }
                         }
@@ -1229,7 +1262,7 @@ impl ChromeSidecarManager {
                                 &pid,
                                 "session_ended",
                                 "INFO",
-                                "Chrome sidecar session ended",
+                                "Phiên làm việc Chrome sidecar đã kết thúc ạ.",
                                 None,
                                 None,
                                 None,
@@ -1277,13 +1310,24 @@ impl Drop for ChromeSidecarManager {
     fn drop(&mut self) {
         // Only terminate active sidecar processes when the final handle drops.
         // Clones handed to background commands share the same Arc and must NOT kill Chrome.
-        println!(
-            "ChromeSidecarManager drop, strong_count: {}",
-            Arc::strong_count(&self.workers)
+        tracing::debug!(
+            strong_count = Arc::strong_count(&self.workers),
+            "ChromeSidecarManager dropped"
         );
         if Arc::strong_count(&self.workers) == 1 {
             self.stop_all();
         }
+    }
+}
+
+fn tier_for_chrome_event(event_type: &str, level: &str) -> LogTier {
+    if level.eq_ignore_ascii_case("DEBUG") || level.eq_ignore_ascii_case("TRACE") {
+        return LogTier::Debug;
+    }
+    match event_type {
+        "paused_for_human" | "completed" | "error" | "stopped" => LogTier::Milestone,
+        "window_shown" | "browser_opened" | "ready" => LogTier::Debug,
+        _ => LogTier::from_level(level),
     }
 }
 
@@ -1301,6 +1345,7 @@ fn emit_event(
         profile_id: profile_id.to_string(),
         event_type: event_type.to_string(),
         level: level.to_string(),
+        tier: tier_for_chrome_event(event_type, level),
         message: message.to_string(),
         url,
         reason,

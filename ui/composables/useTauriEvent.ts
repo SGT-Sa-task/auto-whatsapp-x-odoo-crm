@@ -1,6 +1,6 @@
-import { onMounted, onUnmounted } from 'vue';
-import { listenTauriEvent } from '@/services/events/client.events';
-import type { TauriEventMap, UnlistenFn } from '@/types/ipc.types';
+import { listenEvent } from "@/services/plugins";
+import type { TauriEventMap, UnlistenFn } from "@/types/ipc.types";
+import { onMounted, onUnmounted } from "vue";
 
 /**
  * Subscribes to a typed Tauri backend event on mount and automatically
@@ -23,7 +23,7 @@ export function useTauriEvent<K extends keyof TauriEventMap>(
 
   onMounted(async () => {
     try {
-      const fn = await listenTauriEvent(eventName, handler);
+      const fn = await listenEvent(eventName, handler);
       if (disposed) {
         fn();
         return;

@@ -8,9 +8,12 @@ use std::sync::atomic::Ordering;
 use tauri::{AppHandle, Manager, State};
 
 /// Opens a directory in the host OS file manager.
-pub(crate) fn open_folder_in_os(dir: &Path) -> AppResult<()> {
+pub fn open_folder_in_os(dir: &Path) -> AppResult<()> {
     std::fs::create_dir_all(dir).map_err(|e| {
-        AppError::Io(format!("Failed to create logs folder {}: {e}", dir.display()))
+        AppError::Io(format!(
+            "Failed to create logs folder {}: {e}",
+            dir.display()
+        ))
     })?;
 
     #[cfg(target_os = "windows")]
